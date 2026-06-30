@@ -1970,33 +1970,38 @@ function showTooltip(e, match, stage) {
     statusBadge.style.color = "var(--text-secondary)";
   }
 
-  const homeFlag = getFlagUrl(match.homeTeamShortName, match.homeTeam);
-  const homeFlagImg = document.getElementById("tooltip-home-flag");
   const tbdPlaceholder = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'><circle cx='15' cy='15' r='14' fill='%231e212a' stroke='%23ffffff' stroke-opacity='0.1' stroke-width='1.5'/><text x='50%' y='62%' font-size='13' font-weight='bold' fill='%238f9cae' font-family='system-ui,sans-serif' text-anchor='middle'>?</text></svg>";
 
-  if (homeFlag) {
-    homeFlagImg.src = homeFlag;
-  } else {
-    homeFlagImg.src = tbdPlaceholder;
-  }
+  const homeFlagImg = document.getElementById("tooltip-home-flag");
+  const homeFlag = getFlagUrl(match.homeTeamShortName, match.homeTeam);
+  homeFlagImg.src = homeFlag || tbdPlaceholder;
   document.getElementById("tooltip-home-name").textContent = formatTeamName(match.homeTeam);
-  document.getElementById("tooltip-home-score").textContent = match.homeScore;
 
-  const awayFlag = getFlagUrl(match.awayTeamShortName, match.awayTeam);
   const awayFlagImg = document.getElementById("tooltip-away-flag");
-  if (awayFlag) {
-    awayFlagImg.src = awayFlag;
-  } else {
-    awayFlagImg.src = tbdPlaceholder;
-  }
+  const awayFlag = getFlagUrl(match.awayTeamShortName, match.awayTeam);
+  awayFlagImg.src = awayFlag || tbdPlaceholder;
   document.getElementById("tooltip-away-name").textContent = formatTeamName(match.awayTeam);
-  document.getElementById("tooltip-away-score").textContent = match.awayScore;
 
+  // Only show score if the match has started or finished
+  const scoreEl = document.querySelector(".tooltip-score");
+  if (matchStatus.finished || matchStatus.started) {
+    document.getElementById("tooltip-home-score").textContent = match.homeScore ?? "-";
+    document.getElementById("tooltip-away-score").textContent = match.awayScore ?? "-";
+    scoreEl.style.opacity = "1";
+  } else {
+    document.getElementById("tooltip-home-score").textContent = "-";
+    document.getElementById("tooltip-away-score").textContent = "-";
+    scoreEl.style.opacity = "0.4";
+  }
+
+  // Only show reason (e.g. "After penalties") if match is finished AND has a meaningful reason
+  // Exclude plain "Full-Time" — only show extra time / penalty shootout info
   const extra = document.getElementById("tooltip-extra");
-  if (matchStatus.finished && matchStatus.reason) {
+  if (matchStatus.finished && matchStatus.reason && matchStatus.reason.longKey !== "finished") {
     extra.textContent = matchStatus.reason.long;
     extra.classList.remove("hidden");
   } else {
+    extra.textContent = "";
     extra.classList.add("hidden");
   }
 
@@ -2046,7 +2051,9 @@ async function fetchBracketData() {
 
 // Init
 window.addEventListener("DOMContentLoaded", () => {
-  renderBracket(SAMPLE_DATA);
-  
+  // Auto-fetch live data on load; fallback to sample data handled inside fetchBracketData
+  fetchBracketData();
+
+  // Keep button as manual refresh
   syncBtn.addEventListener("click", fetchBracketData);
 });
