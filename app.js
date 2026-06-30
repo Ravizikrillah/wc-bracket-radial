@@ -1905,7 +1905,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     
     // Calculate radial offset vector
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetDistance = 24; // pixels outside the flag
+    const offsetDistance = 36; // pixels outside the flag
     const crestX = offsetDistance * Math.cos(angle);
     const crestY = offsetDistance * Math.sin(angle);
     
