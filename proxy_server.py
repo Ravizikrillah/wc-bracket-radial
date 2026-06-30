@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""
+Simple local dev server with CORS proxy for FotMob API.
+Serves static files AND proxies /api/fotmob/* → https://www.fotmob.com/api/*
+Binds on IPv6 dual-stack (handles both [::] and 127.0.0.1).
+
+Usage:
+    python proxy_server.py [port]
+
+Default port: 8000
+"""
+
+import sys
+import os
+import socket
+import json
+import urllib.request
+import urllib.parse
+from http.server import HTTPServer, SimpleHTTPRequestHandler
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
+
+FOTMOB_BASE = "https://www.fotmob.com/api"
+PROXY_PREFIX = "/api/fotmob"
+
+# Headers that FotMob expects (mirrors your curl command)
+FOTMOB_HEADERS = {
+    "accept": "*/*",
+    "accept-language": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7",
+    "dnt": "1",
+    "user-agent": (
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/149.0.0.0 Safari/537.36"
+    ),
+    "sec-ch-ua": '"Google Chrome";v="149", "Chromium";v="149", "Not)A;Brand";v="24"',
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"macOS"',
+    "sec-fetch-dest": "empty",
+    "sec-fetch-mode": "cors",
+    "sec-fetch-site": "same-origin",
+    "referer": "https://www.fotmob.com/",
+    "origin": "https://www.fotmob.com",
+}
+
+
+class ProxyHandler(SimpleHTTPRequestHandler):
+    """Static file server + transparent FotMob API proxy."""
+
+    def do_GET(self):
+        if self.path.startswith(PROXY_PREFIX):
+            self._proxy_fotmob()
+        else:
+            super().do_GET()
+
+    def do_OPTIONS(self):
+        """Handle pre-flight CORS requests."""
+        self.send_response(200)
+        self._add_cors_headers()
+        self.end_headers()
+
+    # ------------------------------------------------------------------
+    # Proxy logic
+    # ------------------------------------------------------------------
+    def _proxy_fotmob(self):
+        # Strip the /api/fotmob prefix and rebuild the upstream URL
+        upstream_path = self.path[len(PROXY_PREFIX):]  # e.g. /data/leagues?id=77&ccode3=IDN
+        upstream_url = FOTMOB_BASE + upstream_path
+
+        print(f"[proxy] {self.path!r} → {upstream_url!r}")
+
+        req = urllib.request.Request(upstream_url, headers=FOTMOB_HEADERS)
+
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = resp.read()
+                status = resp.status
+                content_type = resp.headers.get("Content-Type", "application/json")
+
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self._add_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            self.send_response(e.code)
+            self._add_cors_headers()
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+            print(f"[proxy] upstream HTTP error {e.code}: {e.reason}")
+
+        except Exception as exc:
+            self.send_response(502)
+            self._add_cors_headers()
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            error_body = json.dumps({"error": str(exc)}).encode()
+            self.wfile.write(error_body)
+            print(f"[proxy] error: {exc}")
+
+    def _add_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+    def log_message(self, fmt, *args):
+        # Suppress verbose static file logs, keep proxy logs
+        if not self.path.startswith(PROXY_PREFIX):
+            pass  # comment out to re-enable static file logs
+        else:
+            super().log_message(fmt, *args)
+
+
+class DualStackHTTPServer(HTTPServer):
+    """HTTPServer that binds on IPv6 with dual-stack (accepts IPv4 too)."""
+    address_family = socket.AF_INET6
+
+    def server_bind(self):
+        # Allow restart without "Address already in use"
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        # Dual-stack: also accept IPv4 connections on this IPv6 socket
+        self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)
+        super().server_bind()
+
+
+if __name__ == "__main__":
+    os.chdir(os.path.dirname(os.path.abspath(__file__)))
+    server = DualStackHTTPServer(("::", PORT), ProxyHandler)
+    print(f"✅  Dev server running at  http://localhost:{PORT}  AND  http://[::1]:{PORT}")
+    print(f"📡  FotMob proxy at        http://[::1]:{PORT}{PROXY_PREFIX}/data/leagues?id=77&ccode3=IDN")
+    print("    Press Ctrl+C to stop.\n")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\n🛑  Server stopped.")

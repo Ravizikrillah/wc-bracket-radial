@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>World Cup Radial Playoff Bracket</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <div class="logo">
+        <i class="fa-solid fa-trophy gold-glow"></i>
+        <span>WORLD CUP 2026</span>
+      </div>
+      <h1>Radial Knockout Bracket</h1>
+      <p class="subtitle">Interactive visual representation of the tournament stages</p>
+      
+      <div class="header-actions">
+        <button id="fetch-btn" class="btn primary">
+          <i class="fa-solid fa-rotate"></i> Sync Live Data
+        </button>
+        <div id="status-indicator" class="status-indicator">
+          <span class="dot green"></span>
+          <span class="status-text">Using local data</span>
+        </div>
+      </div>
+    </header>
+
+    <main class="bracket-container">
+      <div class="radial-bracket-wrapper">
+        <!-- SVG container for connection lines -->
+        <svg id="bracket-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet">
+          <defs>
+            <radialGradient id="center-glow" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="var(--gold-color-alpha)" />
+              <stop offset="100%" stop-color="transparent" />
+            </radialGradient>
+            <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#ffe259" />
+              <stop offset="100%" stop-color="#ffa751" />
+            </linearGradient>
+            <filter id="glow-effect" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="8" result="blur" />
+              <feComposite in="SourceGraphic" in2="blur" operator="over" />
+            </filter>
+          </defs>
+          
+          <!-- Background Glow -->
+          <circle cx="500" cy="500" r="300" fill="url(#center-glow)" />
+          
+          <!-- Concentric Ring Guidelines -->
+          <circle cx="500" cy="500" r="440" class="ring-guide" />
+          <circle cx="500" cy="500" r="340" class="ring-guide" />
+          <circle cx="500" cy="500" r="240" class="ring-guide" />
+          <circle cx="500" cy="500" r="140" class="ring-guide" />
+          
+          <!-- Bracket Paths group -->
+          <g id="paths-group"></g>
+        </svg>
+
+        <!-- HTML Overlay elements for nodes/cards -->
+        <div id="nodes-overlay" class="nodes-overlay"></div>
+        
+        <!-- Central Trophy Area -->
+        <div class="center-trophy">
+          <div class="trophy-glow"></div>
+          <img src="https://images.fotmob.com/image_resources/logo/leaguelogo/77.png" alt="World Cup Trophy" class="trophy-img" onerror="this.src='https://assets.coingecko.com/coins/images/29729/large/worldcup.png?1680587280'">
+        </div>
+      </div>
+    </main>
+
+    <!-- Detailed Match Tooltip Card -->
+    <div id="match-tooltip" class="match-tooltip hidden">
+      <div class="tooltip-header">
+        <span class="stage-badge" id="tooltip-stage">1/16 Stage</span>
+        <span class="status-badge" id="tooltip-status">Finished</span>
+      </div>
+      <div class="tooltip-matchup">
+        <div class="tooltip-team home">
+          <img id="tooltip-home-flag" src="" alt="" class="flag">
+          <span id="tooltip-home-name">Germany</span>
+        </div>
+        <div class="tooltip-score">
+          <span id="tooltip-home-score">1</span>
+          <span class="score-divider">-</span>
+          <span id="tooltip-away-score">1</span>
+        </div>
+        <div class="tooltip-team away">
+          <span id="tooltip-away-name">Paraguay</span>
+          <img id="tooltip-away-flag" src="" alt="" class="flag">
+        </div>
+      </div>
+      <div id="tooltip-extra" class="tooltip-extra">After penalties</div>
+      <div class="tooltip-date" id="tooltip-date">2026-06-29 18:30 UTC</div>
+    </div>
+
+    <footer class="app-footer">
+      <p>Data provided by FotMob API • Designed with Premium Aesthetics</p>
+    </footer>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
