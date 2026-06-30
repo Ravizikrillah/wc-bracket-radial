@@ -1532,7 +1532,7 @@ const ASSOCIATION_CREST_MAP = {
 };
 
 // Tree hierarchy order of 1/16 matchups to draw them perfectly without overlapping paths
-const ROUND_32_DRAW_ORDER = [1, 2, 3, 4, 9, 10, 11, 12, 5, 6, 7, 8, 13, 14, 15, 16];
+const ROUND_32_DRAW_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
 
 // Center coordinates of the SVG (1000x1000 viewport)
 const CENTER_X = 500;
@@ -1695,10 +1695,10 @@ function renderBracket(data) {
   // M4: EF7 vs EF8 (Winner of 1/8 M7 vs M8)
   const quarterMatchups = roundMap["1/4"];
   const quarterMapping = [
-    { k: 1, c1: 1, c2: 2 }, // QF 1: EF 1 vs EF 2
-    { k: 2, c1: 5, c2: 6 }, // QF 2: EF 5 vs EF 6
-    { k: 3, c1: 3, c2: 4 }, // QF 3: EF 3 vs EF 4
-    { k: 4, c1: 7, c2: 8 }  // QF 4: EF 7 vs EF 8
+    { k: 1, c1: 1, c2: 2 }, // QF 1: EF 1 vs EF 2 (Side A)
+    { k: 2, c1: 3, c2: 4 }, // QF 2: EF 3 vs EF 4 (Side A)
+    { k: 3, c1: 5, c2: 6 }, // QF 3: EF 5 vs EF 6 (Side B)
+    { k: 4, c1: 7, c2: 8 }  // QF 4: EF 7 vs EF 8 (Side B)
   ];
 
   quarterMapping.forEach(map => {
@@ -1905,7 +1905,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     
     // Calculate radial offset vector
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetDistance = 36; // pixels outside the flag
+    const offsetDistance = 48; // pixels outside the flag
     const crestX = offsetDistance * Math.cos(angle);
     const crestY = offsetDistance * Math.sin(angle);
     

@@ -41,14 +41,14 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 1.5rem;
+  padding: 4.5rem 1.5rem;
   align-items: center;
 }
 
 /* Header Styles */
 .app-header {
   text-align: center;
-  margin-bottom: 1rem;
+  margin-bottom: 2.5rem;
   z-index: 10;
 }
 
@@ -259,14 +259,14 @@ h1 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 58px;
+  height: 58px;
 }
 
 .flag-wrapper {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
   background: #151821;
   border: 2px solid rgba(255, 255, 255, 0.4);
@@ -288,8 +288,8 @@ h1 {
 
 .crest-img {
   position: absolute;
-  width: 26px;
-  height: 26px;
+  width: 34px;
+  height: 34px;
   object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.1));
   transition: all 0.3s ease;
