@@ -212,8 +212,8 @@ h1 {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 100px;
-  height: 100px;
+  width: 140px;
+  height: 140px;
   display: flex;
   justify-content: center;
   align-items: center;
@@ -231,8 +231,8 @@ h1 {
 }
 
 .trophy-img {
-  width: 64px;
-  height: 64px;
+  width: 90px;
+  height: 90px;
   object-fit: contain;
   filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.7));
   z-index: 2;
@@ -259,14 +259,14 @@ h1 {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  width: 58px;
-  height: 58px;
+  width: 76px;
+  height: 76px;
 }
 
 .flag-wrapper {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: #151821;
   border: 2px solid rgba(255, 255, 255, 0.4);
@@ -288,8 +288,8 @@ h1 {
 
 .crest-img {
   position: absolute;
-  width: 34px;
-  height: 34px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
   filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.8)) drop-shadow(0 0 2px rgba(255, 255, 255, 0.1));
   transition: all 0.3s ease;
@@ -301,6 +301,16 @@ h1 {
 .bracket-node.winner-path .flag-wrapper {
   border-color: var(--gold-color);
   box-shadow: 0 0 15px rgba(212, 175, 55, 0.6);
+}
+
+.bracket-node.eliminated .flag-wrapper {
+  border-color: rgba(255, 255, 255, 0.15);
+  box-shadow: none;
+}
+
+.bracket-node.eliminated .flag-img,
+.bracket-node.eliminated .crest-img {
+  filter: grayscale(1) opacity(0.45) !important;
 }
 
 .bracket-node:hover .flag-wrapper {

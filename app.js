@@ -1492,7 +1492,7 @@ const COUNTRY_FLAG_MAP = {
   "BRA": "br", "JPN": "jp", "CIV": "ci", "NOR": "no",
   "MEX": "mx", "ECU": "ec", "ENG": "gb-eng", "COD": "cd",
   "ARG": "ar", "CPV": "cv", "AUS": "au", "EGY": "eg",
-  "SUI": "ch", "ALG": "dz", "COL": "co", "GHA": "gh"
+  "SUI": "ch", "ALG": "dz", "COL": "co", "GHA": "gh", "DZA": "dz"
 };
 
 // Map short country names to Wikipedia filenames for official Football Association crests
@@ -1528,11 +1528,12 @@ const ASSOCIATION_CREST_MAP = {
   "SUI": "Swiss_Football_Association_logo.svg",
   "ALG": "Algerian_Football_Federation_logo.svg",
   "COL": "Federación_Colombiana_de_Fútbol_logo.svg",
-  "GHA": "Ghana_Football_Association_logo.svg"
+  "GHA": "Ghana_Football_Association_logo.svg",
+  "DZA": "Algerian_Football_Federation_logo.svg"
 };
 
 // Tree hierarchy order of 1/16 matchups to draw them perfectly without overlapping paths
-const ROUND_32_DRAW_ORDER = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+const ROUND_32_DRAW_ORDER = [9, 10, 11, 12, 13, 14, 15, 16, 8, 7, 6, 5, 4, 3, 2, 1];
 
 // Center coordinates of the SVG (1000x1000 viewport)
 const CENTER_X = 500;
@@ -1569,13 +1570,15 @@ function isTbdTeam(shortName, teamName) {
 // Helper: Get Flag URL by short name
 function getFlagUrl(shortName, teamName) {
   if (isTbdTeam(shortName, teamName)) return "";
-  return `assets/flags/${shortName.toLowerCase()}.png`;
+  const sn = shortName.toLowerCase() === "dza" ? "alg" : shortName.toLowerCase();
+  return `assets/flags/${sn}.png`;
 }
 
 // Helper: Get Crest URL by team ID or short name
 function getCrestUrl(teamId, shortName, teamName) {
   if (isTbdTeam(shortName, teamName)) return "";
-  return `assets/crests/${shortName.toLowerCase()}.png`;
+  const sn = shortName.toLowerCase() === "dza" ? "alg" : shortName.toLowerCase();
+  return `assets/crests/${sn}.png`;
 }
 
 // Main visualization renderer
@@ -1586,6 +1589,28 @@ function renderBracket(data) {
 
   const rounds = data.playoff.rounds;
   
+  // Normalize matchups to ensure matchup.winner is populated
+  rounds.forEach(r => {
+    r.matchups.forEach(m => {
+      if (m.winner === undefined || m.winner === null) {
+        if (m.aggregatedWinner !== undefined && m.aggregatedWinner !== null) {
+          m.winner = m.aggregatedWinner;
+        } else if (m.matches && m.matches[0]) {
+          const match = m.matches[0];
+          if (match.status && match.status.finished) {
+            if (match.home && match.home.winner) m.winner = m.homeTeamId;
+            else if (match.away && match.away.winner) m.winner = m.awayTeamId;
+            else m.winner = null;
+          } else {
+            m.winner = null;
+          }
+        } else {
+          m.winner = null;
+        }
+      }
+    });
+  });
+
   // Extract rounds for indexing
   const roundMap = {};
   rounds.forEach(r => {
@@ -1609,6 +1634,9 @@ function renderBracket(data) {
 
   // Draw 1/16 nodes
   leafMatchups.forEach((matchup, mIdx) => {
+    // For the first half (slots 0-15: Matchups 9-16), Home is slot1 (first) and Away is slot2 (second).
+    // For the second half (slots 16-31: Matchups 8-1), Away is slot1 (first) and Home is slot2 (second) to maintain clockwise order.
+    const isLeftSide = mIdx >= 8;
     const slot1 = mIdx * 2;
     const slot2 = mIdx * 2 + 1;
     
@@ -1616,25 +1644,28 @@ function renderBracket(data) {
     const angle1 = -Math.PI / 2 + (slot1 * 2 * Math.PI) / totalSlots;
     const angle2 = -Math.PI / 2 + (slot2 * 2 * Math.PI) / totalSlots;
 
+    const angleHome = isLeftSide ? angle2 : angle1;
+    const angleAway = isLeftSide ? angle1 : angle2;
+
     const r = RADII["1/16"];
 
-    // Coordinates for team 1
-    const x1 = CENTER_X + r * Math.cos(angle1);
-    const y1 = CENTER_Y + r * Math.sin(angle1);
+    // Coordinates for Home team
+    const xh = CENTER_X + r * Math.cos(angleHome);
+    const yh = CENTER_Y + r * Math.sin(angleHome);
     
-    // Coordinates for team 2
-    const x2 = CENTER_X + r * Math.cos(angle2);
-    const y2 = CENTER_Y + r * Math.sin(angle2);
+    // Coordinates for Away team
+    const xa = CENTER_X + r * Math.cos(angleAway);
+    const ya = CENTER_Y + r * Math.sin(angleAway);
 
     const isHomeWinner = matchup.winner === matchup.homeTeamId && matchup.winner !== null;
     const isAwayWinner = matchup.winner === matchup.awayTeamId && matchup.winner !== null;
 
-    registerNode("1/16", `${matchup.drawOrder}-home`, x1, y1, angle1, matchup.homeTeamId, matchup.homeTeam, matchup.homeTeamShortName, isHomeWinner, matchup);
-    registerNode("1/16", `${matchup.drawOrder}-away`, x2, y2, angle2, matchup.awayTeamId, matchup.awayTeam, matchup.awayTeamShortName, isAwayWinner, matchup);
+    registerNode("1/16", `${matchup.drawOrder}-home`, xh, yh, angleHome, matchup.homeTeamId, matchup.homeTeam, matchup.homeTeamShortName, isHomeWinner, matchup);
+    registerNode("1/16", `${matchup.drawOrder}-away`, xa, ya, angleAway, matchup.awayTeamId, matchup.awayTeam, matchup.awayTeamShortName, isAwayWinner, matchup);
 
     // Create DOM nodes
-    createHtmlNode(x1, y1, matchup.homeTeamId, matchup.homeTeamShortName, isHomeWinner, matchup, "1/16");
-    createHtmlNode(x2, y2, matchup.awayTeamId, matchup.awayTeamShortName, isAwayWinner, matchup, "1/16");
+    createHtmlNode(xh, yh, matchup.homeTeamId, matchup.homeTeamShortName, isHomeWinner, matchup, "1/16");
+    createHtmlNode(xa, ya, matchup.awayTeamId, matchup.awayTeamShortName, isAwayWinner, matchup, "1/16");
   });
 
   // Helper to resolve stage progression
@@ -1879,8 +1910,9 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
   // If the node is TBD, do not render any HTML flag/crest element (only the dot remains visible)
   if (isTbd) return;
 
+  const isEliminated = matchData && matchData.winner !== null && !isWinner;
   const node = document.createElement("div");
-  node.className = `bracket-node ${isWinner ? 'winner-path' : ''}`;
+  node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''}`;
   node.style.left = `${(x / 10).toFixed(2)}%`;
   node.style.top = `${(y / 10).toFixed(2)}%`;
 
@@ -1905,7 +1937,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     
     // Calculate radial offset vector
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetDistance = 48; // pixels outside the flag
+    const offsetDistance = 54; // pixels outside the flag
     const crestX = offsetDistance * Math.cos(angle);
     const crestY = offsetDistance * Math.sin(angle);
     
