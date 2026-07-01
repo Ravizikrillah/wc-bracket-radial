@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>World Cup Radial Playoff Bracket</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.2">
+  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.10">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -59,6 +59,14 @@
               <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" result="noise" />
               <feColorMatrix type="matrix" values="0 0 0 0 0   0 0 0 0 0   0 0 0 0 0  0 0 0 0.025 0" />
             </filter>
+            
+            <!-- Gradient for unassigned lines (fades from gold to dark grey outwards) -->
+            <radialGradient id="unassigned-line-grad" cx="500" cy="491" r="500" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#ffa751" stop-opacity="1" />
+              <stop offset="25%" stop-color="#e8a846" stop-opacity="0.8" />
+              <stop offset="60%" stop-color="#4a443a" stop-opacity="0.5" />
+              <stop offset="100%" stop-color="#302d28" stop-opacity="0.3" />
+            </radialGradient>
           </defs>
           
           <!-- Background Glow -->
@@ -118,6 +126,6 @@
 </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="app.js?v=2.0.2"></script>
+  <script src="app.js?v=2.0.10"></script>
 </body>
 </html>

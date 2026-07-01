@@ -1700,9 +1700,9 @@ function renderBracket(data) {
     const slot1 = mIdx * 2;
     const slot2 = mIdx * 2 + 1;
     
-    // Top is -pi/2, calculate angles
-    const angle1 = -Math.PI / 2 + (slot1 * 2 * Math.PI) / totalSlots;
-    const angle2 = -Math.PI / 2 + (slot2 * 2 * Math.PI) / totalSlots;
+    // Top is -pi/2, calculate angles. Offset by +0.5 slots so the entire bracket is symmetrical horizontally
+    const angle1 = -Math.PI / 2 + ((slot1 + 0.5) * 2 * Math.PI) / totalSlots;
+    const angle2 = -Math.PI / 2 + ((slot2 + 0.5) * 2 * Math.PI) / totalSlots;
 
     const angleHome = isLeftSide ? angle2 : angle1;
     const angleAway = isLeftSide ? angle1 : angle2;
@@ -1919,7 +1919,10 @@ function drawConnection(child, parent, isActive) {
   // Draw a radial line from child to parent's radius, then arc along the parent's radius directly to the parent node
   const rChild = Math.hypot(child.x - CENTER_X, child.y - CENTER_Y);
   const rParent = Math.hypot(parent.x - CENTER_X, parent.y - CENTER_Y);
-  const rMid = (rChild + rParent) / 2;
+  
+  // To make the initial radial line from the child longer, we push the elbow (rMid) closer to the parent
+  // using 30% of the distance from the parent, rather than 50% (midpoint).
+  const rMid = rParent + (rChild - rParent) * 0.3;
 
   const xChildMid = CENTER_X + (child.x - CENTER_X) * (rMid / rChild);
   const yChildMid = CENTER_Y + (child.y - CENTER_Y) * (rMid / rChild);
@@ -1946,9 +1949,11 @@ function drawConnection(child, parent, isActive) {
     L ${parent.x} ${parent.y}
   `.replace(/\s+/g, " ").trim();
 
+  const isPending = !isActive && child.shortName && !isTbdTeam(child.shortName, child.teamName) && child.matchData && (child.matchData.winner === null || child.matchData.winner === undefined);
+  
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", pathD);
-  path.setAttribute("class", `bracket-link ${isActive ? 'active' : ''}`);
+  path.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}`);
   if (isActive && child && child.teamId) {
     path.setAttribute("data-team-id", child.teamId);
     if (child.shortName) {
@@ -1976,17 +1981,21 @@ function drawConnection(child, parent, isActive) {
 
   // Draw the connector dot at the elbow/bend (siku-siku)
   if (rParent > 0) {
-    drawConnectorDot(xChildMid, yChildMid, isActive, child.shortName, child.teamId);
+    drawConnectorDot(xChildMid, yChildMid, isActive, child.shortName, child.teamId, isPending);
+    // Also draw a dot at the parent node position (end of the line) ONLY for the final match
+    if (rParent === RADII["final"] || rParent === 90) {
+      drawConnectorDot(parent.x, parent.y, isActive, child.shortName, child.teamId, isPending);
+    }
   }
 }
 
 // Draw small connector dots in the SVG at node coordinates
-function drawConnectorDot(x, y, isActive, shortName, teamId) {
+function drawConnectorDot(x, y, isActive, shortName, teamId, isPending = false) {
   const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   circle.setAttribute("cx", x);
   circle.setAttribute("cy", y);
   circle.setAttribute("r", 3.5);
-  circle.setAttribute("class", `connector-dot ${isActive ? 'active' : ''}`);
+  circle.setAttribute("class", `connector-dot ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}`);
   if (teamId) {
     circle.setAttribute("data-team-id", teamId);
     if (shortName) {
