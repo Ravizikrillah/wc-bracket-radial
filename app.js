@@ -1495,6 +1495,43 @@ const COUNTRY_FLAG_MAP = {
   "SUI": "ch", "ALG": "dz", "COL": "co", "GHA": "gh", "DZA": "dz"
 };
 
+// Map short country names to dominant flag/jersey colors
+const TEAM_COLORS = {
+  "GER": "#FCD116", // Gold
+  "PAR": "#FF3333", // Red
+  "FRA": "#2F3E8E", // Royal Blue
+  "SWE": "#FECC00", // Yellow
+  "RSA": "#38A169", // Green
+  "CAN": "#E02426", // Red
+  "NED": "#FF6600", // Orange
+  "MAR": "#46B35B", // Green
+  "POR": "#E53E3E", // Red
+  "CRO": "#E53E3E", // Red
+  "ESP": "#FECC00", // Gold
+  "AUT": "#E53E3E", // Red
+  "USA": "#4299E1", // Blue
+  "BIH": "#FECC00", // Yellow
+  "BEL": "#FF3333", // Red
+  "SEN": "#38A169", // Green
+  "BRA": "#ECC94B", // Yellow
+  "JPN": "#4299E1", // Samurai Blue
+  "CIV": "#ED8936", // Orange
+  "NOR": "#E53E3E", // Red
+  "MEX": "#48BB78", // Green
+  "ECU": "#ECC94B", // Yellow
+  "ENG": "#FF3333", // Red
+  "COD": "#3182CE", // Blue
+  "ARG": "#75AADB", // Sky Blue
+  "CPV": "#3182CE", // Blue
+  "AUS": "#FFCD00", // Gold
+  "EGY": "#E53E3E", // Red
+  "SUI": "#FF3333", // Red
+  "ALG": "#48BB78", // Green
+  "COL": "#ECC94B", // Yellow
+  "GHA": "#ECC94B", // Yellow
+  "DZA": "#48BB78"  // Green
+};
+
 // Map short country names to Wikipedia filenames for official Football Association crests
 const ASSOCIATION_CREST_MAP = {
   "GER": "Germany_national_football_team_crest.svg",
@@ -1537,15 +1574,17 @@ const ROUND_32_DRAW_ORDER = [9, 10, 11, 12, 13, 14, 15, 16, 8, 7, 6, 5, 4, 3, 2,
 
 // Center coordinates of the SVG (1000x1000 viewport)
 const CENTER_X = 500;
-const CENTER_Y = 500;
+const CENTER_Y = 491; // shifted upward by 9px
 
 // Radii for each tournament stage
 const RADII = {
-  "1/16": 440,
-  "1/8": 340,
-  "1/4": 240,
-  "1/2": 140,
-  "final": 80
+  "crest": 475,
+  "1/16_dot": 400,
+  "1/16": 435,
+  "1/8": 325,
+  "1/4": 245,
+  "1/2": 165,
+  "final": 90
 };
 
 // DOM Elements
@@ -1581,8 +1620,28 @@ function getCrestUrl(teamId, shortName, teamName) {
   return `assets/crests/${sn}.png`;
 }
 
+// Helper to collect all team IDs that have been eliminated (lost a match) at any round
+function getEliminatedTeamIds(data) {
+  const eliminated = new Set();
+  if (!data || !data.playoff || !data.playoff.rounds) return eliminated;
+  data.playoff.rounds.forEach(round => {
+    round.matchups.forEach(m => {
+      if (m.winner !== undefined && m.winner !== null) {
+        if (m.homeTeamId && m.winner !== m.homeTeamId) {
+          eliminated.add(m.homeTeamId);
+        }
+        if (m.awayTeamId && m.winner !== m.awayTeamId) {
+          eliminated.add(m.awayTeamId);
+        }
+      }
+    });
+  });
+  return eliminated;
+}
+
 // Main visualization renderer
 function renderBracket(data) {
+  eliminatedTeamIds = getEliminatedTeamIds(data);
   // Clear previous graphics
   pathsGroup.innerHTML = "";
   nodesOverlay.innerHTML = "";
@@ -1633,6 +1692,7 @@ function renderBracket(data) {
   }
 
   // Draw 1/16 nodes
+  const CREST_OFFSET_SVG = 58; // must match the offsetSvg in createHtmlNode
   leafMatchups.forEach((matchup, mIdx) => {
     // For the first half (slots 0-15: Matchups 9-16), Home is slot1 (first) and Away is slot2 (second).
     // For the second half (slots 16-31: Matchups 8-1), Away is slot1 (first) and Home is slot2 (second) to maintain clockwise order.
@@ -1647,23 +1707,29 @@ function renderBracket(data) {
     const angleHome = isLeftSide ? angle2 : angle1;
     const angleAway = isLeftSide ? angle1 : angle2;
 
-    const r = RADII["1/16"];
+    const r = RADII["1/16"];          // flag radius
+    const rCrest = r + CREST_OFFSET_SVG; // crest radius — lines start here
 
-    // Coordinates for Home team
+    // Flag coordinates (HTML node position)
     const xh = CENTER_X + r * Math.cos(angleHome);
     const yh = CENTER_Y + r * Math.sin(angleHome);
-    
-    // Coordinates for Away team
     const xa = CENTER_X + r * Math.cos(angleAway);
     const ya = CENTER_Y + r * Math.sin(angleAway);
+
+    // Crest coordinates (connection line origin)
+    const xhc = CENTER_X + rCrest * Math.cos(angleHome);
+    const yhc = CENTER_Y + rCrest * Math.sin(angleHome);
+    const xac = CENTER_X + rCrest * Math.cos(angleAway);
+    const yac = CENTER_Y + rCrest * Math.sin(angleAway);
 
     const isHomeWinner = matchup.winner === matchup.homeTeamId && matchup.winner !== null;
     const isAwayWinner = matchup.winner === matchup.awayTeamId && matchup.winner !== null;
 
-    registerNode("1/16", `${matchup.drawOrder}-home`, xh, yh, angleHome, matchup.homeTeamId, matchup.homeTeam, matchup.homeTeamShortName, isHomeWinner, matchup);
-    registerNode("1/16", `${matchup.drawOrder}-away`, xa, ya, angleAway, matchup.awayTeamId, matchup.awayTeam, matchup.awayTeamShortName, isAwayWinner, matchup);
+    // Register at CREST position so lines originate from the federation logo
+    registerNode("1/16", `${matchup.drawOrder}-home`, xhc, yhc, angleHome, matchup.homeTeamId, matchup.homeTeam, matchup.homeTeamShortName, isHomeWinner, matchup);
+    registerNode("1/16", `${matchup.drawOrder}-away`, xac, yac, angleAway, matchup.awayTeamId, matchup.awayTeam, matchup.awayTeamShortName, isAwayWinner, matchup);
 
-    // Create DOM nodes
+    // Create DOM nodes at FLAG position
     createHtmlNode(xh, yh, matchup.homeTeamId, matchup.homeTeamShortName, isHomeWinner, matchup, "1/16");
     createHtmlNode(xa, ya, matchup.awayTeamId, matchup.awayTeamShortName, isAwayWinner, matchup, "1/16");
   });
@@ -1677,7 +1743,6 @@ function renderBracket(data) {
     // So the home team of 1/8 M(k) corresponds to the winner of R1 Matchup (2k - 1)
     // The away team of 1/8 M(k) corresponds to the winner of R1 Matchup (2k)
     const k = matchup.drawOrder;
-    const child1Key = `${2*k - 1}-${matchup.tbdTeam1 ? 'away' : 'home'}`; // approximate
     const match1 = roundMap["1/16"].find(m => m.drawOrder === (2*k - 1));
     const match2 = roundMap["1/16"].find(m => m.drawOrder === (2*k));
 
@@ -1687,9 +1752,6 @@ function renderBracket(data) {
     const node2_1 = nodes["1/16"][`${2*k}-home`];
     const node2_2 = nodes["1/16"][`${2*k}-away`];
 
-    const angleStart = node1_1.angle;
-    const angleEnd = node2_2.angle;
-    
     // Middle angles for the matchups
     const angleHome = (node1_1.angle + node1_2.angle) / 2;
     const angleAway = (node2_1.angle + node2_2.angle) / 2;
@@ -1719,10 +1781,6 @@ function renderBracket(data) {
   });
 
   // Quarter-finals (1/4 stage)
-  // Let's trace matches:
-  // M1: EF1 (Winner of 1/8 M1) vs EF2 (Winner of 1/8 M2)
-  // M2: EF5 vs EF6 (Winner of 1/8 M5 vs M6)
-  // M3: EF3 vs EF4 (Winner of 1/8 M3 vs M4)
   // M4: EF7 vs EF8 (Winner of 1/8 M7 vs M8)
   const quarterMatchups = roundMap["1/4"];
   const quarterMapping = [
@@ -1847,34 +1905,39 @@ function renderBracket(data) {
 
     // If final has a winner, draw connection from final node to center trophy
     if (finalMatchup.winner) {
-      const winnerNode = isHomeWinner ? {x: xh, y: yh, angle: angleHome} : {x: xa, y: ya, angle: angleAway};
+      const winnerNode = isHomeWinner ? nodes["final"][`1-home`] : nodes["final"][`1-away`];
       drawConnection(winnerNode, {x: CENTER_X, y: CENTER_Y, angle: winnerNode.angle}, true);
     }
+    
+    // Update trophy center based on current bracket state
+    updateTrophyCenter(finalMatchup ? finalMatchup.winner : null, finalMatchup);
   }
 }
 
 // Function to draw radial step-lines in SVG
 function drawConnection(child, parent, isActive) {
-  // We want to draw a radial line from child to midpoint radius, then an arc, then a radial line to parent
+  // Draw a radial line from child to parent's radius, then arc along the parent's radius directly to the parent node
   const rChild = Math.hypot(child.x - CENTER_X, child.y - CENTER_Y);
   const rParent = Math.hypot(parent.x - CENTER_X, parent.y - CENTER_Y);
   const rMid = (rChild + rParent) / 2;
 
-  const xChildMid = CENTER_X + rMid * Math.cos(child.angle);
-  const yChildMid = CENTER_Y + rMid * Math.sin(child.angle);
+  const xChildMid = CENTER_X + (child.x - CENTER_X) * (rMid / rChild);
+  const yChildMid = CENTER_Y + (child.y - CENTER_Y) * (rMid / rChild);
 
-  const xParentMid = CENTER_X + rMid * Math.cos(parent.angle);
-  const yParentMid = CENTER_Y + rMid * Math.sin(parent.angle);
+  // Calculate angles dynamically from coordinates to ensure 100% mathematical alignment
+  const childAngle = Math.atan2(child.y - CENTER_Y, child.x - CENTER_X);
+  const parentAngle = Math.atan2(parent.y - CENTER_Y, parent.x - CENTER_X);
 
-  // SVG Path description:
-  // 1. Move to child node
-  // 2. Line radially inwards to midpoint radius
-  // 3. Circular arc along the midpoint radius to parent's angle
-  // 4. Line radially inwards to parent node
-  
+  const xParentMid = CENTER_X + rMid * Math.cos(parentAngle);
+  const yParentMid = CENTER_Y + rMid * Math.sin(parentAngle);
+
   // Arc parameters
-  const largeArcFlag = Math.abs(parent.angle - child.angle) > Math.PI ? 1 : 0;
-  const sweepFlag = parent.angle > child.angle ? 1 : 0;
+  let diff = parentAngle - childAngle;
+  while (diff < -Math.PI) diff += 2 * Math.PI;
+  while (diff > Math.PI) diff -= 2 * Math.PI;
+
+  const largeArcFlag = Math.abs(diff) > Math.PI ? 1 : 0;
+  const sweepFlag = diff > 0 ? 1 : 0;
 
   const pathD = `
     M ${child.x} ${child.y}
@@ -1886,35 +1949,155 @@ function drawConnection(child, parent, isActive) {
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path.setAttribute("d", pathD);
   path.setAttribute("class", `bracket-link ${isActive ? 'active' : ''}`);
-  pathsGroup.appendChild(path);
+  if (isActive && child && child.teamId) {
+    path.setAttribute("data-team-id", child.teamId);
+    if (child.shortName) {
+      const code = child.shortName.trim().toUpperCase();
+      const teamColor = TEAM_COLORS[code];
+      if (teamColor) {
+        path.setAttribute("data-team-color", teamColor);
+      }
+    }
+  }
+  if (isActive && child && child.shortName) {
+    const code = child.shortName.trim().toUpperCase();
+    const teamColor = TEAM_COLORS[code];
+    if (teamColor) {
+      path.style.setProperty("stroke", teamColor, "important");
+      path.style.setProperty("filter", `saturate(0.8) drop-shadow(0 0 2px ${teamColor})`, "important");
+    }
+  }
+  
+  if (isActive) {
+    pathsGroup.appendChild(path);
+  } else {
+    pathsGroup.insertBefore(path, pathsGroup.firstChild);
+  }
+
+  // Draw the connector dot at the elbow/bend (siku-siku)
+  if (rParent > 0) {
+    drawConnectorDot(xChildMid, yChildMid, isActive, child.shortName, child.teamId);
+  }
 }
 
 // Draw small connector dots in the SVG at node coordinates
-function drawConnectorDot(x, y, isActive) {
+function drawConnectorDot(x, y, isActive, shortName, teamId) {
   const circle = document.createElementNS("http://www.w3.org/2000/svg", "circle");
   circle.setAttribute("cx", x);
   circle.setAttribute("cy", y);
-  circle.setAttribute("r", 4.5);
+  circle.setAttribute("r", 3.5);
   circle.setAttribute("class", `connector-dot ${isActive ? 'active' : ''}`);
-  pathsGroup.appendChild(circle);
+  if (teamId) {
+    circle.setAttribute("data-team-id", teamId);
+    if (shortName) {
+      const code = shortName.trim().toUpperCase();
+      const teamColor = TEAM_COLORS[code];
+      if (teamColor) {
+        circle.setAttribute("data-team-color", teamColor);
+      }
+    }
+  }
+  if (isActive && shortName) {
+    const code = shortName.trim().toUpperCase();
+    const teamColor = TEAM_COLORS[code];
+    if (teamColor) {
+      circle.style.setProperty("fill", teamColor, "important");
+      circle.style.setProperty("filter", `drop-shadow(0 0 2px ${teamColor})`, "important");
+    }
+  }
+  
+  if (isActive) {
+    pathsGroup.appendChild(circle);
+  } else {
+    pathsGroup.insertBefore(circle, pathsGroup.firstChild);
+  }
+}
+
+// Helper to highlight a team's path with their country-specific colors
+function highlightTeamPath(teamId, shouldHighlight) {
+  if (!teamId) return;
+  const elements = document.querySelectorAll(`[data-team-id="${teamId}"]`);
+  elements.forEach(el => {
+    if (shouldHighlight) {
+      const teamColor = el.getAttribute("data-team-color") || "#3a86ff";
+      if (el.tagName === "path") {
+        el.classList.add("highlighted-path");
+        el.style.setProperty("stroke", teamColor, "important");
+        el.style.setProperty("filter", `drop-shadow(0 0 6px ${teamColor})`, "important");
+      } else if (el.tagName === "circle") {
+        el.classList.add("highlighted-node");
+        el.style.setProperty("fill", teamColor, "important");
+        el.style.setProperty("filter", `drop-shadow(0 0 5px ${teamColor})`, "important");
+      } else {
+        el.classList.add("highlighted-node");
+        const flagWrapper = el.querySelector(".flag-wrapper");
+        if (flagWrapper) {
+          flagWrapper.style.setProperty("border-color", teamColor, "important");
+          flagWrapper.style.setProperty("box-shadow", `0 0 15px ${teamColor}`, "important");
+        }
+      }
+    } else {
+      if (el.tagName === "path") {
+        el.classList.remove("highlighted-path");
+        el.style.removeProperty("stroke");
+        el.style.removeProperty("filter");
+        // Restore active color if it's an active path
+        if (el.classList.contains("active")) {
+          const teamColor = el.getAttribute("data-team-color");
+          if (teamColor) {
+            el.style.setProperty("stroke", teamColor, "important");
+            el.style.setProperty("filter", `drop-shadow(0 0 3px ${teamColor})`, "important");
+          }
+        }
+      } else if (el.tagName === "circle") {
+        el.classList.remove("highlighted-node");
+        el.style.removeProperty("fill");
+        el.style.removeProperty("filter");
+        // Restore active color if active
+        if (el.classList.contains("active")) {
+          const teamColor = el.getAttribute("data-team-color");
+          if (teamColor) {
+            el.style.setProperty("fill", teamColor, "important");
+            el.style.setProperty("filter", `drop-shadow(0 0 2px ${teamColor})`, "important");
+          }
+        }
+      } else {
+        el.classList.remove("highlighted-node");
+        const flagWrapper = el.querySelector(".flag-wrapper");
+        if (flagWrapper) {
+          flagWrapper.style.removeProperty("border-color");
+          flagWrapper.style.removeProperty("box-shadow");
+        }
+      }
+    }
+  });
 }
 
 // Create overlay HTML flag nodes
 function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
   const teamName = matchData ? (teamId === matchData.homeTeamId ? matchData.homeTeam : matchData.awayTeam) : "";
   const isTbd = isTbdTeam(shortName, teamName);
-  
-  // Draw the connector dot underneath (or as the node if TBD)
-  drawConnectorDot(x, y, !isTbd && isWinner);
 
   // If the node is TBD, do not render any HTML flag/crest element (only the dot remains visible)
   if (isTbd) return;
 
   const isEliminated = matchData && matchData.winner !== null && !isWinner;
+
   const node = document.createElement("div");
   node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''}`;
   node.style.left = `${(x / 10).toFixed(2)}%`;
   node.style.top = `${(y / 10).toFixed(2)}%`;
+
+  if (teamId) {
+    node.setAttribute("data-team-id", teamId);
+    if (shortName) {
+      const code = shortName.trim().toUpperCase();
+      const teamColor = TEAM_COLORS[code];
+      if (teamColor) {
+        node.setAttribute("data-team-color", teamColor);
+      }
+    }
+  }
 
   const flagWrapper = document.createElement("div");
   flagWrapper.className = "flag-wrapper";
@@ -1935,20 +2118,69 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     crestImg.className = "crest-img";
     crestImg.src = getCrestUrl(teamId, shortName, teamName);
     
-    // Calculate radial offset vector
+    // SVG coords (x, y) are in 0–1000 space. DOM positions use x/10 %.
+    // The crest should appear offsetSvg SVG-units outward radially from the flag node.
+    // We must convert SVG units → DOM px using the wrapper's actual rendered size.
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetDistance = 54; // pixels outside the flag
-    const crestX = offsetDistance * Math.cos(angle);
-    const crestY = offsetDistance * Math.sin(angle);
+    const offsetSvg = 58; // SVG units outward (flag at r=435, crest target ~r=493) — wider gap between flag & crest
     
-    crestImg.style.transform = `translate(${crestX}px, ${crestY}px)`;
+    // Apply once layout is painted so offsetWidth is accurate
+    requestAnimationFrame(() => {
+      const wrapper = document.querySelector(".radial-bracket-wrapper");
+      if (wrapper) {
+        const scale = wrapper.offsetWidth / 1000; // px per SVG unit
+        const dx = offsetSvg * Math.cos(angle) * scale;
+        const dy = offsetSvg * Math.sin(angle) * scale;
+        // CSS default is translate(-50%,-50%) centering; override with the radial offset
+        crestImg.style.transform = `translate(calc(-50% + ${dx.toFixed(1)}px), calc(-50% + ${dy.toFixed(1)}px))`;
+      }
+    });
+    
     crestImg.onerror = () => crestImg.remove();
     node.appendChild(crestImg);
   }
 
-  // Add Event Listeners for Tooltip
-  node.addEventListener("mouseenter", (e) => showTooltip(e, matchData, stage));
-  node.addEventListener("mouseleave", hideTooltip);
+  // Add Event Listeners for Tooltip and Highlights
+  node.addEventListener("mouseenter", (e) => {
+    if (!isPredictionMode) {
+      showTooltip(e, matchData, stage);
+    }
+    highlightTeamPath(teamId, true);
+  });
+  node.addEventListener("mouseleave", () => {
+    if (!isPredictionMode) {
+      hideTooltip();
+    }
+    highlightTeamPath(teamId, false);
+  });
+
+  // Handle Prediction Click
+  if (isPredictionMode && teamId && matchData) {
+    let isConfirmedLoser = false;
+    if (originalLiveData) {
+      const originalRound = originalLiveData.playoff.rounds.find(r => r.stage === stage);
+      const originalMatchup = originalRound ? originalRound.matchups.find(m => m.drawOrder === matchData.drawOrder) : null;
+      if (originalMatchup && originalMatchup.winner !== null && originalMatchup.winner !== undefined) {
+        if (teamId !== originalMatchup.winner) {
+          isConfirmedLoser = true;
+        }
+      }
+    }
+
+    if (!isConfirmedLoser) {
+      node.classList.add("prediction-active");
+      node.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handlePredictionClick(matchData, teamId);
+      });
+    } else {
+      node.style.cursor = "not-allowed";
+      node.style.opacity = "0.35";
+      node.style.filter = "grayscale(80%)";
+      // Optional tooltip indicator for hover
+      node.title = "This team was confirmed eliminated in the actual tournament.";
+    }
+  }
 
   nodesOverlay.appendChild(node);
 }
@@ -1975,19 +2207,54 @@ function formatTeamName(teamName) {
   return teamName;
 }
 
+// Cache for match details to prevent repeated API calls
+const matchDetailsCache = {};
+let activeTooltipMatchId = null;
+
+// Helper to fetch detailed match info
+async function getMatchDetails(matchId) {
+  if (matchDetailsCache[matchId]) {
+    return matchDetailsCache[matchId];
+  }
+  try {
+    const response = await fetch(`/api/fotmob/data/matchDetails?matchId=${matchId}`);
+    if (!response.ok) throw new Error("Match details API error");
+    const data = await response.json();
+    matchDetailsCache[matchId] = data;
+    return data;
+  } catch (e) {
+    console.warn("Could not fetch live match details, trying local fallback", e);
+    if (matchId === 4653703 || matchId === "4653703") {
+      try {
+        const response = await fetch("/sample-response-matchdetail.json");
+        if (response.ok) {
+          const data = await response.json();
+          matchDetailsCache[matchId] = data;
+          return data;
+        }
+      } catch (localErr) {
+        console.error("Local fallback failed", localErr);
+      }
+    }
+    return null;
+  }
+}
+
 // Tooltip Management
-function showTooltip(e, match, stage) {
-  const rect = e.target.getBoundingClientRect();
-  
+async function showTooltip(e, match, stage) {
   // Format dates nicely
   const options = { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' };
-  const matchDate = new Date(match.matches[0].status.utcTime);
+  const firstMatch = match.matches[0];
+  const matchId = firstMatch ? firstMatch.matchId : null;
+  activeTooltipMatchId = matchId;
+
+  const matchDate = new Date(firstMatch ? firstMatch.status.utcTime : Date.now());
   const formattedDate = matchDate.toLocaleDateString('en-US', options);
 
   document.getElementById("tooltip-stage").textContent = `${stage === '1/16' ? 'Round of 32' : stage === '1/8' ? 'Round of 16' : stage === '1/4' ? 'Quarter-finals' : stage === '1/2' ? 'Semi-finals' : 'Final'}`;
   
   const statusBadge = document.getElementById("tooltip-status");
-  const matchStatus = match.matches[0].status;
+  const matchStatus = firstMatch ? firstMatch.status : { finished: false, started: false };
   if (matchStatus.finished) {
     statusBadge.textContent = "Finished";
     statusBadge.style.background = "rgba(16, 185, 129, 0.2)";
@@ -2027,37 +2294,437 @@ function showTooltip(e, match, stage) {
   }
 
   // Only show reason (e.g. "After penalties") if match is finished AND has a meaningful reason
-  // Exclude plain "Full-Time" — only show extra time / penalty shootout info
   const extra = document.getElementById("tooltip-extra");
+  let penaltyText = "";
   if (matchStatus.finished && matchStatus.reason && matchStatus.reason.longKey !== "finished") {
-    extra.textContent = matchStatus.reason.long;
+    penaltyText = matchStatus.reason.long;
+  }
+  extra.textContent = penaltyText;
+  if (penaltyText) {
     extra.classList.remove("hidden");
   } else {
-    extra.textContent = "";
     extra.classList.add("hidden");
   }
 
-  document.getElementById("tooltip-date").textContent = formattedDate;
+  // Clear/Hide location and detailed penalty initially until details are fetched
+  const locationEl = document.getElementById("tooltip-location");
+  if (locationEl) {
+    locationEl.classList.add("hidden");
+    const venueEl = document.getElementById("tooltip-venue");
+    if (venueEl) venueEl.textContent = "";
+  }
 
-  // Position tooltip relative to screen
+  document.getElementById("tooltip-date").textContent = `${formattedDate}`;
+
+  // Show docked tooltip (positioning is handled purely by CSS now)
   tooltip.classList.remove("hidden");
-  const tooltipWidth = tooltip.offsetWidth;
-  const tooltipHeight = tooltip.offsetHeight;
-  
-  let left = rect.left + window.scrollX + rect.width / 2 - tooltipWidth / 2;
-  let top = rect.top + window.scrollY - tooltipHeight - 12;
 
-  // Bound checks
-  if (left < 10) left = 10;
-  if (left + tooltipWidth > window.innerWidth - 10) left = window.innerWidth - tooltipWidth - 10;
-  if (top < 10) top = rect.bottom + window.scrollY + 12;
+  // Fetch extra details if there is a matchId
+  if (matchId) {
+    try {
+      const details = await getMatchDetails(matchId);
+      // Ensure we are still showing the tooltip for this match (no fast hover race condition)
+      if (activeTooltipMatchId === matchId && details) {
+        // 1. Process penalties if any
+        let detailedPenaltyText = "";
+        const detailsStatus = details.header?.status;
+        if (detailsStatus?.reason?.penalties) {
+          const pens = detailsStatus.reason.penalties; // [3, 4]
+          detailedPenaltyText = `Penalties: ${pens[0]} - ${pens[1]}`;
+          if (detailsStatus.whoLostOnPenalties) {
+            const loserName = detailsStatus.whoLostOnPenalties;
+            const homeName = details.general?.homeTeam?.name;
+            const awayName = details.general?.awayTeam?.name;
+            const winnerName = loserName === homeName ? awayName : homeName;
+            if (winnerName) {
+              detailedPenaltyText += ` (${winnerName} wins)`;
+            }
+          }
+        } else if (matchStatus.reason && matchStatus.reason.longKey === "afterpenalties" && matchStatus.reason.long) {
+          detailedPenaltyText = matchStatus.reason.long;
+        }
 
-  tooltip.style.left = `${left}px`;
-  tooltip.style.top = `${top}px`;
+        if (detailedPenaltyText) {
+          extra.textContent = detailedPenaltyText;
+          extra.classList.remove("hidden");
+        }
+
+        // 2. Process location / stadium
+        const stadium = details.content?.matchFacts?.infoBox?.Stadium;
+        if (stadium && stadium.name) {
+          const locationEl = document.getElementById("tooltip-location");
+          const venueEl = document.getElementById("tooltip-venue");
+          if (locationEl && venueEl) {
+            const cityStr = stadium.city ? `, ${stadium.city}` : "";
+            venueEl.textContent = `${stadium.name}${cityStr}`;
+            locationEl.classList.remove("hidden");
+          }
+        }
+      }
+    } catch (err) {
+      console.warn("Error loading match details for tooltip", err);
+    }
+  }
 }
 
 function hideTooltip() {
+  activeTooltipMatchId = null;
   tooltip.classList.add("hidden");
+}
+
+// Global variables for prediction mode and data cache
+let currentBracketData = null;
+let originalLiveData = null;
+let isPredictionMode = false;
+let eliminatedTeamIds = new Set();
+
+const predictionBtn = document.getElementById("prediction-btn");
+const downloadBtn = document.getElementById("download-btn");
+
+function updatePredictionUI() {
+  const banner = document.getElementById("prediction-banner");
+  if (isPredictionMode) {
+    predictionBtn.innerHTML = '<i class="fa-solid fa-square-xmark"></i> Exit Prediction Mode';
+    predictionBtn.classList.add("active-mode");
+    downloadBtn.classList.remove("hidden");
+    
+    // Add prediction banner under the header if it doesn't exist
+    if (!banner) {
+      const bannerEl = document.createElement("div");
+      bannerEl.id = "prediction-banner";
+      bannerEl.className = "prediction-banner";
+      bannerEl.innerHTML = '<i class="fa-solid fa-circle-info"></i> <strong>Prediction Mode:</strong> Click on any team to advance them to the next round!';
+      document.querySelector(".app-header").appendChild(bannerEl);
+    }
+  } else {
+    predictionBtn.innerHTML = '<i class="fa-solid fa-gamepad"></i> Enter Prediction Mode';
+    predictionBtn.classList.remove("active-mode");
+    downloadBtn.classList.add("hidden");
+    if (banner) banner.remove();
+  }
+}
+
+// Custom Toast Notification System (Replacement for browser alert)
+function showNotification(message, type = 'info') {
+  let container = document.getElementById("notification-container");
+  if (!container) {
+    container = document.createElement("div");
+    container.id = "notification-container";
+    container.style.cssText = `
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 10000;
+      pointer-events: none;
+    `;
+    document.body.appendChild(container);
+  }
+
+  const toast = document.createElement("div");
+  toast.style.cssText = `
+    background: ${type === 'success' ? 'rgba(52, 199, 89, 0.95)' : type === 'error' ? 'rgba(255, 74, 90, 0.95)' : 'rgba(18, 18, 22, 0.95)'};
+    color: #ffffff;
+    border: 1px solid ${type === 'success' ? 'rgba(52, 199, 89, 0.3)' : type === 'error' ? 'rgba(255, 74, 90, 0.3)' : 'rgba(255, 255, 255, 0.08)'};
+    padding: 0.75rem 1.5rem;
+    border-radius: 30px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+    backdrop-filter: blur(8px);
+    pointer-events: auto;
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 280px;
+    justify-content: center;
+    text-align: center;
+    white-space: pre-line;
+    font-family: var(--font-body);
+  `;
+  
+  const icon = type === 'success' ? '<i class="fa-solid fa-circle-check"></i>' : type === 'error' ? '<i class="fa-solid fa-circle-exclamation"></i>' : '<i class="fa-solid fa-circle-info"></i>';
+  toast.innerHTML = `${icon} <span>${message}</span>`;
+  
+  container.appendChild(toast);
+  
+  // Animate in
+  setTimeout(() => {
+    toast.style.opacity = "1";
+    toast.style.transform = "translateY(0)";
+  }, 50);
+
+  // Animate out and remove
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(-20px)";
+    setTimeout(() => {
+      toast.remove();
+    }, 300);
+  }, 4500);
+}
+
+function handlePredictionClick(matchup, winnerTeamId) {
+  if (!matchup || !winnerTeamId) return;
+  
+  // Block selecting confirmed losers in the actual tournament
+  if (originalLiveData) {
+    const originalRound = originalLiveData.playoff.rounds.find(r => r.stage === matchup.stage);
+    const originalMatchup = originalRound ? originalRound.matchups.find(m => m.drawOrder === matchup.drawOrder) : null;
+    if (originalMatchup && originalMatchup.winner !== null && originalMatchup.winner !== undefined) {
+      if (winnerTeamId !== originalMatchup.winner) {
+        showNotification("Tim ini sudah terkonfirmasi kalah di pertandingan asli dan tidak bisa dipilih!", "error");
+        return;
+      }
+    }
+  }
+
+  // Prevent selecting winner if matchup has TBD teams
+  if (matchup.tbdTeam1 || matchup.tbdTeam2) {
+    showNotification("Both teams must be determined before predicting this match!", "error");
+    return;
+  }
+  
+  // Update local matchup winner
+  matchup.winner = winnerTeamId;
+  
+  // Propagate the winners up the bracket
+  propagateBracket(currentBracketData);
+  
+  // Re-render
+  renderBracket(currentBracketData);
+}
+
+function propagateBracket(data) {
+  const roundMap = {};
+  data.playoff.rounds.forEach(r => {
+    roundMap[r.stage] = r.matchups;
+  });
+
+  const getTeamDetails = (childMatchup, teamId) => {
+    if (!teamId) return { id: null, name: "TBD", shortName: "TBD" };
+    if (teamId === childMatchup.homeTeamId) {
+      return { id: teamId, name: childMatchup.homeTeam, shortName: childMatchup.homeTeamShortName };
+    }
+    return { id: teamId, name: childMatchup.awayTeam, shortName: childMatchup.awayTeamShortName };
+  };
+
+  // 1. 1/16 to 1/8
+  roundMap["1/8"].forEach(m => {
+    const k = m.drawOrder;
+    const child1 = roundMap["1/16"].find(c => c.drawOrder === (2*k - 1));
+    const child2 = roundMap["1/16"].find(c => c.drawOrder === (2*k));
+    
+    if (child1) {
+      const homeDetails = getTeamDetails(child1, child1.winner);
+      m.homeTeamId = homeDetails.id;
+      m.homeTeam = homeDetails.name;
+      m.homeTeamShortName = homeDetails.shortName;
+      m.tbdTeam1 = !homeDetails.id;
+    }
+
+    if (child2) {
+      const awayDetails = getTeamDetails(child2, child2.winner);
+      m.awayTeamId = awayDetails.id;
+      m.awayTeam = awayDetails.name;
+      m.awayTeamShortName = awayDetails.shortName;
+      m.tbdTeam2 = !awayDetails.id;
+    }
+
+    if (m.winner && m.winner !== m.homeTeamId && m.winner !== m.awayTeamId) {
+      m.winner = null;
+    }
+
+    if (m.matches && m.matches[0]) {
+      m.matches[0].home = { id: m.homeTeamId, name: m.homeTeam, shortName: m.homeTeamShortName, score: m.winner ? (m.winner === m.homeTeamId ? 1 : 0) : null };
+      m.matches[0].away = { id: m.awayTeamId, name: m.awayTeam, shortName: m.awayTeamShortName, score: m.winner ? (m.winner === m.awayTeamId ? 1 : 0) : null };
+      m.matches[0].status = m.matches[0].status || { finished: false, started: false };
+      m.matches[0].status.finished = !!m.winner;
+    }
+  });
+
+  // 2. 1/8 to 1/4
+  const quarterMapping = [
+    { k: 1, c1: 1, c2: 2 },
+    { k: 2, c1: 3, c2: 4 },
+    { k: 3, c1: 5, c2: 6 },
+    { k: 4, c1: 7, c2: 8 }
+  ];
+  quarterMapping.forEach(map => {
+    const m = roundMap["1/4"].find(q => q.drawOrder === map.k);
+    if (!m) return;
+    const child1 = roundMap["1/8"].find(c => c.drawOrder === map.c1);
+    const child2 = roundMap["1/8"].find(c => c.drawOrder === map.c2);
+
+    if (child1) {
+      const homeDetails = getTeamDetails(child1, child1.winner);
+      m.homeTeamId = homeDetails.id;
+      m.homeTeam = homeDetails.name;
+      m.homeTeamShortName = homeDetails.shortName;
+      m.tbdTeam1 = !homeDetails.id;
+    }
+
+    if (child2) {
+      const awayDetails = getTeamDetails(child2, child2.winner);
+      m.awayTeamId = awayDetails.id;
+      m.awayTeam = awayDetails.name;
+      m.awayTeamShortName = awayDetails.shortName;
+      m.tbdTeam2 = !awayDetails.id;
+    }
+
+    if (m.winner && m.winner !== m.homeTeamId && m.winner !== m.awayTeamId) {
+      m.winner = null;
+    }
+
+    if (m.matches && m.matches[0]) {
+      m.matches[0].home = { id: m.homeTeamId, name: m.homeTeam, shortName: m.homeTeamShortName, score: m.winner ? (m.winner === m.homeTeamId ? 1 : 0) : null };
+      m.matches[0].away = { id: m.awayTeamId, name: m.awayTeam, shortName: m.awayTeamShortName, score: m.winner ? (m.winner === m.awayTeamId ? 1 : 0) : null };
+      m.matches[0].status = m.matches[0].status || { finished: false, started: false };
+      m.matches[0].status.finished = !!m.winner;
+    }
+  });
+
+  // 3. 1/4 to 1/2
+  const semiMapping = [
+    { k: 1, c1: 1, c2: 2 },
+    { k: 2, c1: 3, c2: 4 }
+  ];
+  semiMapping.forEach(map => {
+    const m = roundMap["1/2"].find(s => s.drawOrder === map.k);
+    if (!m) return;
+    const child1 = roundMap["1/4"].find(c => c.drawOrder === map.c1);
+    const child2 = roundMap["1/4"].find(c => c.drawOrder === map.c2);
+
+    if (child1) {
+      const homeDetails = getTeamDetails(child1, child1.winner);
+      m.homeTeamId = homeDetails.id;
+      m.homeTeam = homeDetails.name;
+      m.homeTeamShortName = homeDetails.shortName;
+      m.tbdTeam1 = !homeDetails.id;
+    }
+
+    if (child2) {
+      const awayDetails = getTeamDetails(child2, child2.winner);
+      m.awayTeamId = awayDetails.id;
+      m.awayTeam = awayDetails.name;
+      m.awayTeamShortName = awayDetails.shortName;
+      m.tbdTeam2 = !awayDetails.id;
+    }
+
+    if (m.winner && m.winner !== m.homeTeamId && m.winner !== m.awayTeamId) {
+      m.winner = null;
+    }
+
+    if (m.matches && m.matches[0]) {
+      m.matches[0].home = { id: m.homeTeamId, name: m.homeTeam, shortName: m.homeTeamShortName, score: m.winner ? (m.winner === m.homeTeamId ? 1 : 0) : null };
+      m.matches[0].away = { id: m.awayTeamId, name: m.awayTeam, shortName: m.awayTeamShortName, score: m.winner ? (m.winner === m.awayTeamId ? 1 : 0) : null };
+      m.matches[0].status = m.matches[0].status || { finished: false, started: false };
+      m.matches[0].status.finished = !!m.winner;
+    }
+  });
+
+  // 4. 1/2 to final
+  const finalMatchup = roundMap["final"][0];
+  if (finalMatchup) {
+    const child1 = roundMap["1/2"].find(c => c.drawOrder === 1);
+    const child2 = roundMap["1/2"].find(c => c.drawOrder === 2);
+
+    if (child1) {
+      const homeDetails = getTeamDetails(child1, child1.winner);
+      finalMatchup.homeTeamId = homeDetails.id;
+      finalMatchup.homeTeam = homeDetails.name;
+      finalMatchup.homeTeamShortName = homeDetails.shortName;
+      finalMatchup.tbdTeam1 = !homeDetails.id;
+    }
+
+    if (child2) {
+      const awayDetails = getTeamDetails(child2, child2.winner);
+      finalMatchup.awayTeamId = awayDetails.id;
+      finalMatchup.awayTeam = awayDetails.name;
+      finalMatchup.awayTeamShortName = awayDetails.shortName;
+      finalMatchup.tbdTeam2 = !awayDetails.id;
+    }
+
+    if (finalMatchup.winner && finalMatchup.winner !== finalMatchup.homeTeamId && finalMatchup.winner !== finalMatchup.awayTeamId) {
+      finalMatchup.winner = null;
+    }
+
+    if (finalMatchup.matches && finalMatchup.matches[0]) {
+      finalMatchup.matches[0].home = { id: finalMatchup.homeTeamId, name: finalMatchup.homeTeam, shortName: finalMatchup.homeTeamShortName, score: finalMatchup.winner ? (finalMatchup.winner === finalMatchup.homeTeamId ? 1 : 0) : null };
+      finalMatchup.matches[0].away = { id: finalMatchup.awayTeamId, name: finalMatchup.awayTeam, shortName: finalMatchup.awayTeamShortName, score: finalMatchup.winner ? (finalMatchup.winner === finalMatchup.awayTeamId ? 1 : 0) : null };
+      finalMatchup.matches[0].status = finalMatchup.matches[0].status || { finished: false, started: false };
+      finalMatchup.matches[0].status.finished = !!finalMatchup.winner;
+    }
+  }
+
+  // Update trophy center if there is a champion
+  updateTrophyCenter(finalMatchup ? finalMatchup.winner : null, finalMatchup);
+}
+
+function updateTrophyCenter(winnerTeamId, finalMatchup) {
+  const trophyImg = document.querySelector(".trophy-img");
+  if (!trophyImg) return;
+
+  if (winnerTeamId && finalMatchup) {
+    const isHomeWinner = winnerTeamId === finalMatchup.homeTeamId;
+    const shortName = isHomeWinner ? finalMatchup.homeTeamShortName : finalMatchup.awayTeamShortName;
+    const teamName = isHomeWinner ? finalMatchup.homeTeam : finalMatchup.awayTeam;
+    
+    // Set to winner's flag or crest
+    const crestUrl = getCrestUrl(winnerTeamId, shortName, teamName);
+    trophyImg.src = crestUrl || getFlagUrl(shortName, teamName);
+    trophyImg.style.transform = "scale(1.15)";
+    trophyImg.style.filter = "drop-shadow(0 0 15px var(--gold-color))";
+  } else {
+    // Reset to default World Cup logo (3D Gold Trophy)
+    trophyImg.src = "assets/FIFA-World-Cup-football-trophy.png";
+    trophyImg.style.transform = "";
+    trophyImg.style.filter = "";
+  }
+}
+
+function downloadBracketImage() {
+  const container = document.querySelector(".radial-bracket-wrapper");
+  if (!container) return;
+
+  statusDot.className = "dot blue";
+  statusText.textContent = "Generating image...";
+
+  // Offset the bounding box to capture outward-offset crests and flags without cropping
+  const padding = 70; 
+
+  html2canvas(container, {
+    useCORS: true,
+    backgroundColor: null, // Capture gradients and textures from CSS
+    scale: 2, // High resolution
+    logging: false,
+    x: -padding,
+    y: -padding,
+    width: container.offsetWidth + (padding * 2),
+    height: container.offsetHeight + (padding * 2)
+  }).then(canvas => {
+    const link = document.createElement("a");
+    link.download = "world-cup-2026-predictions.png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    
+    statusDot.className = "dot green";
+    statusText.textContent = "Image saved!";
+    
+    setTimeout(() => {
+      showNotification("Predictions Image Saved!\nCheck download folder to share to Instagram.", "success");
+    }, 500);
+  }).catch(err => {
+    console.error("Image generation failed", err);
+    statusDot.className = "dot red";
+    statusText.textContent = "Failed to save image";
+  });
 }
 
 // Fetch live data or fallback
@@ -2070,12 +2737,22 @@ async function fetchBracketData() {
     if (!response.ok) throw new Error("Network response not ok");
     const data = await response.json();
     
-    renderBracket(data);
+    originalLiveData = JSON.parse(JSON.stringify(data));
+    currentBracketData = data;
+    isPredictionMode = false;
+    updatePredictionUI();
+    renderBracket(currentBracketData);
+    
     statusDot.className = "dot green";
     statusText.textContent = "Live synced";
   } catch (error) {
     console.warn("Could not fetch live bracket data (likely CORS), using offline sample data.", error);
-    renderBracket(SAMPLE_DATA);
+    originalLiveData = JSON.parse(JSON.stringify(SAMPLE_DATA));
+    currentBracketData = JSON.parse(JSON.stringify(SAMPLE_DATA));
+    isPredictionMode = false;
+    updatePredictionUI();
+    renderBracket(currentBracketData);
+    
     statusDot.className = "dot green";
     statusText.textContent = "Using offline data";
   }
@@ -2083,9 +2760,34 @@ async function fetchBracketData() {
 
 // Init
 window.addEventListener("DOMContentLoaded", () => {
-  // Auto-fetch live data on load; fallback to sample data handled inside fetchBracketData
   fetchBracketData();
 
-  // Keep button as manual refresh
-  syncBtn.addEventListener("click", fetchBracketData);
+  syncBtn.addEventListener("click", () => {
+    isPredictionMode = false;
+    fetchBracketData();
+  });
+
+  predictionBtn.addEventListener("click", () => {
+    isPredictionMode = !isPredictionMode;
+    if (isPredictionMode) {
+      // Clone original data to start prediction from a clean state
+      currentBracketData = JSON.parse(JSON.stringify(originalLiveData));
+    } else {
+      // Revert to live/original data
+      currentBracketData = JSON.parse(JSON.stringify(originalLiveData));
+    }
+    updatePredictionUI();
+    renderBracket(currentBracketData);
+  });
+
+  downloadBtn.addEventListener("click", downloadBracketImage);
+
+  // Re-apply crest offsets on resize (they are in px so must be recalculated)
+  let resizeTimer;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (currentBracketData) renderBracket(currentBracketData);
+    }, 200);
+  });
 });
