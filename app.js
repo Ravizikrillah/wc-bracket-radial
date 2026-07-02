@@ -1986,8 +1986,17 @@ function drawConnection(child, parent, isActive) {
   // Path 1: Straight radial line up to the elbow (where the flag sits)
   // This line represents the journey the team already took to get here.
   // If they are eliminated at this stage, we revert this incoming line to grey.
+  let animDelay = 0;
+  if (Math.abs(rParent - RADII["1/8"]) < 1) animDelay = 0;
+  else if (Math.abs(rParent - RADII["1/4"]) < 1) animDelay = 0.4;
+  else if (Math.abs(rParent - RADII["1/2"]) < 1) animDelay = 0.8;
+  else if (Math.abs(rParent - RADII["final"]) < 1) animDelay = 1.2;
+  else animDelay = 1.6;
+
   const path1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path1.setAttribute("d", path1D);
+  path1.setAttribute("pathLength", "1");
+  path1.style.setProperty("--anim-delay", `${animDelay}s`);
   path1.setAttribute("class", `bracket-link ${shouldColorPath1 ? 'active' : (isEliminated ? 'eliminated-line' : '')}`);
   if (shouldColorPath1) {
     path1.setAttribute("data-team-id", child.teamId);
@@ -2005,6 +2014,8 @@ function drawConnection(child, parent, isActive) {
   // Path 2 Arc: The arc connecting the two opposing nodes
   const path2Arc = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path2Arc.setAttribute("d", path2ArcD);
+  path2Arc.setAttribute("pathLength", "1");
+  path2Arc.style.setProperty("--anim-delay", `${animDelay}s`);
   path2Arc.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
   if (isActive && child && child.teamId) {
     path2Arc.setAttribute("data-team-id", child.teamId);
@@ -2028,6 +2039,8 @@ function drawConnection(child, parent, isActive) {
   // This line is ONLY colored if the team actually won the match (isActive)
   const path2Line = document.createElementNS("http://www.w3.org/2000/svg", "path");
   path2Line.setAttribute("d", path2LineD);
+  path2Line.setAttribute("pathLength", "1");
+  path2Line.style.setProperty("--anim-delay", `${animDelay}s`);
   path2Line.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
   if (isActive && child && child.teamId) {
     path2Line.setAttribute("data-team-id", child.teamId);
@@ -2297,7 +2310,7 @@ async function getMatchDetails(matchId) {
     return matchDetailsCache[matchId];
   }
   try {
-    const response = await fetch(`/api/fotmob/data/matchDetails?matchId=${matchId}`);
+    const response = await fetch(`/api/tournament/match-details?matchId=${matchId}`);
     if (!response.ok) throw new Error("Match details API error");
     const data = await response.json();
     matchDetailsCache[matchId] = data;
@@ -2789,17 +2802,29 @@ function downloadBracketImage() {
     width: container.offsetWidth + (padding * 2),
     height: container.offsetHeight + (padding * 2)
   }).then(canvas => {
-    const link = document.createElement("a");
-    link.download = "world-cup-2026-predictions.png";
-    link.href = canvas.toDataURL("image/png");
-    link.click();
+    canvas.toBlob(blob => {
+      const fileName = "world-cup-2026-predictions.png";
+      const file = new File([blob], fileName, { type: "image/png" });
+
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({
+          title: "World Cup 2026 Bracket Prediction",
+          text: "Check out my 2026 World Cup Bracket prediction!",
+          files: [file]
+        }).then(() => {
+          statusDot.className = "dot green";
+          statusText.textContent = "Image shared!";
+          showNotification("Shared successfully!", "success");
+        }).catch((err) => {
+          // User cancelled or failed
+          console.log("Share failed or cancelled:", err);
+          fallbackDownload(canvas, fileName);
+        });
+      } else {
+        fallbackDownload(canvas, fileName);
+      }
+    }, "image/png");
     
-    statusDot.className = "dot green";
-    statusText.textContent = "Image saved!";
-    
-    setTimeout(() => {
-      showNotification("Predictions Image Saved!\nCheck download folder to share to Instagram.", "success");
-    }, 500);
   }).catch(err => {
     console.error("Image generation failed", err);
     statusDot.className = "dot red";
@@ -2807,13 +2832,29 @@ function downloadBracketImage() {
   });
 }
 
+function fallbackDownload(canvas, fileName) {
+  const link = document.createElement("a");
+  link.download = fileName;
+  link.href = canvas.toDataURL("image/png");
+  link.click();
+  
+  statusDot.className = "dot green";
+  statusText.textContent = "Image saved!";
+  
+  setTimeout(() => {
+    showNotification("Predictions Image Saved!\nCheck download folder to share to Instagram.", "success");
+  }, 500);
+}
+
 // Fetch live data or fallback
 async function fetchBracketData() {
   statusDot.className = "dot blue";
   statusText.textContent = "Syncing...";
   
+  document.body.classList.add("is-intro");
+  
   try {
-    const response = await fetch("/api/fotmob/data/leagues?id=77&ccode3=IDN");
+    const response = await fetch("/api/tournament/live-bracket");
     if (!response.ok) throw new Error("Network response not ok");
     const data = await response.json();
     
@@ -2836,6 +2877,11 @@ async function fetchBracketData() {
     statusDot.className = "dot green";
     statusText.textContent = "Using offline data";
   }
+
+  // Remove intro animation class after it finishes (delays up to 1.6s + 0.8s duration)
+  setTimeout(() => {
+    document.body.classList.remove("is-intro");
+  }, 2500);
 }
 
 // Init

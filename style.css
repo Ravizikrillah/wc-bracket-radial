@@ -665,6 +665,20 @@ h1 {
   filter: none !important;
 }
 
+/* Intro Animation */
+.is-intro .bracket-link {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw-line 0.8s ease-in-out forwards;
+  animation-delay: var(--anim-delay, 0s);
+}
+
+@keyframes draw-line {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .bracket-node.highlighted-node .flag-wrapper::after {
   display: none !important;
 }

@@ -19,9 +19,10 @@ import urllib.parse
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-
 FOTMOB_BASE = "https://www.fotmob.com/api"
-PROXY_PREFIX = "/api/fotmob"
+
+BRACKET_PREFIX = "/api/tournament/live-bracket"
+MATCH_DETAILS_PREFIX = "/api/tournament/match-details"
 
 # Headers that FotMob expects (mirrors your curl command)
 FOTMOB_HEADERS = {
@@ -45,11 +46,13 @@ FOTMOB_HEADERS = {
 
 
 class ProxyHandler(SimpleHTTPRequestHandler):
-    """Static file server + transparent FotMob API proxy."""
+    """Static file server + transparent API proxy."""
 
     def do_GET(self):
-        if self.path.startswith(PROXY_PREFIX):
-            self._proxy_fotmob()
+        if self.path.startswith(BRACKET_PREFIX):
+            self._proxy_bracket_data()
+        elif self.path.startswith(MATCH_DETAILS_PREFIX):
+            self._proxy_match_details()
         else:
             super().do_GET()
 
@@ -62,10 +65,9 @@ class ProxyHandler(SimpleHTTPRequestHandler):
     # ------------------------------------------------------------------
     # Proxy logic
     # ------------------------------------------------------------------
-    def _proxy_fotmob(self):
-        # Strip the /api/fotmob prefix and rebuild the upstream URL
-        upstream_path = self.path[len(PROXY_PREFIX):]  # e.g. /data/leagues?id=77&ccode3=IDN
-        upstream_url = FOTMOB_BASE + upstream_path
+    def _proxy_bracket_data(self):
+        # Hardcode the upstream URL to completely hide it from the frontend
+        upstream_url = FOTMOB_BASE + "/data/leagues?id=77&ccode3=IDN"
 
         print(f"[proxy] {self.path!r} → {upstream_url!r}")
 
@@ -76,6 +78,16 @@ class ProxyHandler(SimpleHTTPRequestHandler):
                 body = resp.read()
                 status = resp.status
                 content_type = resp.headers.get("Content-Type", "application/json")
+
+            # Filter the response to only include what the frontend needs
+            if status == 200 and "application/json" in content_type:
+                try:
+                    data = json.loads(body)
+                    if "playoff" in data:
+                        filtered_data = {"playoff": data["playoff"]}
+                        body = json.dumps(filtered_data).encode("utf-8")
+                except Exception as parse_exc:
+                    print(f"[proxy] JSON parse error: {parse_exc}")
 
             self.send_response(status)
             self.send_header("Content-Type", content_type)
@@ -102,6 +114,81 @@ class ProxyHandler(SimpleHTTPRequestHandler):
             self.wfile.write(error_body)
             print(f"[proxy] error: {exc}")
 
+    def _proxy_match_details(self):
+        # Extract query parameters
+        parsed_url = urllib.parse.urlparse(self.path)
+        qs = parsed_url.query
+        upstream_url = FOTMOB_BASE + "/data/matchDetails?" + qs
+        print(f"[proxy] {self.path!r} → {upstream_url!r}")
+
+        req = urllib.request.Request(upstream_url, headers=FOTMOB_HEADERS)
+
+        try:
+            with urllib.request.urlopen(req, timeout=15) as resp:
+                body = resp.read()
+                status = resp.status
+                content_type = resp.headers.get("Content-Type", "application/json")
+
+            # Filter the matchDetails response to only include what the frontend needs
+            if status == 200 and "application/json" in content_type:
+                try:
+                    data = json.loads(body)
+                    
+                    # Extract only the needed fields for tooltip:
+                    # - header.status.reason.penalties
+                    # - header.status.whoLostOnPenalties
+                    # - general.homeTeam.name
+                    # - general.awayTeam.name
+                    # - content.matchFacts.infoBox.Stadium
+                    
+                    filtered_data = {
+                        "header": {
+                            "status": {
+                                "reason": data.get("header", {}).get("status", {}).get("reason", {}),
+                                "whoLostOnPenalties": data.get("header", {}).get("status", {}).get("whoLostOnPenalties")
+                            }
+                        },
+                        "general": {
+                            "homeTeam": {"name": data.get("general", {}).get("homeTeam", {}).get("name")},
+                            "awayTeam": {"name": data.get("general", {}).get("awayTeam", {}).get("name")}
+                        },
+                        "content": {
+                            "matchFacts": {
+                                "infoBox": {
+                                    "Stadium": data.get("content", {}).get("matchFacts", {}).get("infoBox", {}).get("Stadium")
+                                }
+                            }
+                        }
+                    }
+                    body = json.dumps(filtered_data).encode("utf-8")
+                except Exception as parse_exc:
+                    print(f"[proxy] JSON parse error: {parse_exc}")
+
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self._add_cors_headers()
+            self.end_headers()
+            self.wfile.write(body)
+
+        except urllib.error.HTTPError as e:
+            body = e.read()
+            self.send_response(e.code)
+            self._add_cors_headers()
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(body)
+            print(f"[proxy] upstream HTTP error {e.code}: {e.reason}")
+
+        except Exception as exc:
+            self.send_response(502)
+            self._add_cors_headers()
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            error_body = json.dumps({"error": str(exc)}).encode()
+            self.wfile.write(error_body)
+            print(f"[proxy] Error proxying {self.path!r}: {exc}")
+
     def _add_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
@@ -109,7 +196,7 @@ class ProxyHandler(SimpleHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         # Suppress verbose static file logs, keep proxy logs
-        if not self.path.startswith(PROXY_PREFIX):
+        if not (self.path.startswith(BRACKET_PREFIX) or self.path.startswith(MATCH_DETAILS_PREFIX)):
             pass  # comment out to re-enable static file logs
         else:
             super().log_message(fmt, *args)
@@ -131,7 +218,8 @@ if __name__ == "__main__":
     os.chdir(os.path.dirname(os.path.abspath(__file__)))
     server = DualStackHTTPServer(("::", PORT), ProxyHandler)
     print(f"✅  Dev server running at  http://localhost:{PORT}  AND  http://[::1]:{PORT}")
-    print(f"📡  FotMob proxy at        http://[::1]:{PORT}{PROXY_PREFIX}/data/leagues?id=77&ccode3=IDN")
+    print(f"📡  Bracket proxy at       http://[::1]:{PORT}{BRACKET_PREFIX}")
+    print(f"📡  Match details proxy at http://[::1]:{PORT}{MATCH_DETAILS_PREFIX}")
     print("    Press Ctrl+C to stop.\n")
     try:
         server.serve_forever()
