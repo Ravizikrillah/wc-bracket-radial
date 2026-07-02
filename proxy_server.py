@@ -79,12 +79,53 @@ class ProxyHandler(SimpleHTTPRequestHandler):
                 status = resp.status
                 content_type = resp.headers.get("Content-Type", "application/json")
 
-            # Filter the response to only include what the frontend needs
-            if status == 200 and "application/json" in content_type:
+            # Filter the response if it's JSON and 200 OK
+            if status == 200 and b"application/json" in content_type.encode():
                 try:
                     data = json.loads(body)
-                    if "playoff" in data:
-                        filtered_data = {"playoff": data["playoff"]}
+                    if "playoff" in data and "rounds" in data["playoff"]:
+                        filtered_rounds = []
+                        for r in data["playoff"]["rounds"]:
+                            filtered_matchups = []
+                            for m in r.get("matchups", []):
+                                home_team = m.get("homeTeam")
+                                away_team = m.get("awayTeam")
+                                
+                                home_obj = None
+                                if isinstance(home_team, str):
+                                    home_obj = {"name": home_team, "shortName": home_team}
+                                elif home_team:
+                                    home_obj = {"name": home_team.get("name"), "shortName": home_team.get("shortName"), "score": home_team.get("score")}
+                                    
+                                away_obj = None
+                                if isinstance(away_team, str):
+                                    away_obj = {"name": away_team, "shortName": away_team}
+                                elif away_team:
+                                    away_obj = {"name": away_team.get("name"), "shortName": away_team.get("shortName"), "score": away_team.get("score")}
+
+                                filtered_matchups.append({
+                                    "matchId": m.get("matchId"),
+                                    "winner": m.get("winner"),
+                                    "homeTeam": home_obj,
+                                    "awayTeam": away_obj,
+                                    "matches": [
+                                        {
+                                            "matchId": match.get("matchId"),
+                                            "status": {
+                                                "utcTime": match.get("status", {}).get("utcTime"),
+                                                "finished": match.get("status", {}).get("finished"),
+                                                "started": match.get("status", {}).get("started"),
+                                                "reason": match.get("status", {}).get("reason")
+                                            } if match.get("status") else None
+                                        } for match in m.get("matches", [])
+                                    ]
+                                })
+                            filtered_rounds.append({
+                                "roundName": r.get("roundName"),
+                                "matchups": filtered_matchups
+                            })
+                            
+                        filtered_data = {"playoff": {"rounds": filtered_rounds}}
                         body = json.dumps(filtered_data).encode("utf-8")
                 except Exception as parse_exc:
                     print(f"[proxy] JSON parse error: {parse_exc}")

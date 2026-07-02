@@ -93,6 +93,7 @@ h1 {
   align-items: center;
   justify-content: center;
   gap: 1rem;
+  flex-wrap: wrap;
 }
 
 .btn {
@@ -109,6 +110,7 @@ h1 {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
+  white-space: nowrap;
 }
 
 .btn:hover {
@@ -128,6 +130,7 @@ h1 {
   padding: 0.35rem 0.7rem;
   border-radius: 15px;
   border: 1px solid var(--border-color);
+  white-space: nowrap;
 }
 
 .dot {
@@ -751,9 +754,31 @@ h1 {
     justify-content: center !important;
     align-items: center !important;
   }
+}
 
+/* Force bracket to utilize maximum screen width on mobile and tablets */
+@media (max-width: 991px) {
+  .app-container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+  .app-header {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
   .radial-bracket-wrapper {
-    max-width: min(95vw, 88vh) !important;
+    max-width: 100vw !important;
+    width: 100vw !important;
+    margin: 0;
+  }
+}
+
+/* Gently scale down the icons on small phones so they don't overlap into a mess */
+@media (max-width: 550px) {
+  .flag-wrapper,
+  .crest-img,
+  .center-trophy {
+    scale: 0.65 !important;
   }
 }
 
