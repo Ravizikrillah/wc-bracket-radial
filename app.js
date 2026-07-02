@@ -2257,8 +2257,6 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
       });
     } else {
       node.style.cursor = "not-allowed";
-      node.style.opacity = "0.35";
-      node.style.filter = "grayscale(80%)";
       // Optional tooltip indicator for hover
       node.title = "This team was confirmed eliminated in the actual tournament.";
     }
