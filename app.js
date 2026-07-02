@@ -1519,7 +1519,7 @@ const TEAM_COLORS = {
   "NOR": "#E53E3E", // Red
   "MEX": "#48BB78", // Green
   "ECU": "#ECC94B", // Yellow
-  "ENG": "#FF3333", // Red
+  "ENG": "#FFFFFF", // White
   "COD": "#3182CE", // Blue
   "ARG": "#75AADB", // Sky Blue
   "CPV": "#3182CE", // Blue
@@ -1579,12 +1579,12 @@ const CENTER_Y = 491; // shifted upward by 9px
 // Radii for each tournament stage
 const RADII = {
   "crest": 475,
-  "1/16_dot": 400,
-  "1/16": 435,
+  "1/16_dot": 365,
+  "1/16": 395,
   "1/8": 325,
   "1/4": 245,
   "1/2": 165,
-  "final": 90
+  "final": 40
 };
 
 // DOM Elements
@@ -1641,6 +1641,7 @@ function getEliminatedTeamIds(data) {
 
 // Main visualization renderer
 function renderBracket(data) {
+  document.body.classList.add('disable-transitions');
   eliminatedTeamIds = getEliminatedTeamIds(data);
   // Clear previous graphics
   pathsGroup.innerHTML = "";
@@ -1717,10 +1718,13 @@ function renderBracket(data) {
     const ya = CENTER_Y + r * Math.sin(angleAway);
 
     // Crest coordinates (connection line origin)
-    const xhc = CENTER_X + rCrest * Math.cos(angleHome);
-    const yhc = CENTER_Y + rCrest * Math.sin(angleHome);
-    const xac = CENTER_X + rCrest * Math.cos(angleAway);
-    const yac = CENTER_Y + rCrest * Math.sin(angleAway);
+    // We start the line at r + 24 so it begins precisely at the inner edge of the crest
+    // and doesn't pass behind the crest PNG (avoiding transparency overlap issues)
+    const rLineOrigin = r + 24; 
+    const xhc = CENTER_X + rLineOrigin * Math.cos(angleHome);
+    const yhc = CENTER_Y + rLineOrigin * Math.sin(angleHome);
+    const xac = CENTER_X + rLineOrigin * Math.cos(angleAway);
+    const yac = CENTER_Y + rLineOrigin * Math.sin(angleAway);
 
     const isHomeWinner = matchup.winner === matchup.homeTeamId && matchup.winner !== null;
     const isAwayWinner = matchup.winner === matchup.awayTeamId && matchup.winner !== null;
@@ -1912,6 +1916,12 @@ function renderBracket(data) {
     // Update trophy center based on current bracket state
     updateTrophyCenter(finalMatchup ? finalMatchup.winner : null, finalMatchup);
   }
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      document.body.classList.remove('disable-transitions');
+    });
+  });
 }
 
 // Function to draw radial step-lines in SVG
@@ -1921,8 +1931,11 @@ function drawConnection(child, parent, isActive) {
   const rParent = Math.hypot(parent.x - CENTER_X, parent.y - CENTER_Y);
   
   // To make the initial radial line from the child longer, we push the elbow (rMid) closer to the parent
-  // using 30% of the distance from the parent, rather than 50% (midpoint).
-  const rMid = rParent + (rChild - rParent) * 0.3;
+  // using 30% of the distance from the parent. For the final match (rParent === RADII["final"]), we use 60%
+  // so the final straight line to the center trophy is noticeably longer.
+  const isFinalNode = Math.abs(rParent - RADII["final"]) < 1;
+  const multiplier = isFinalNode ? 0.6 : 0.3;
+  const rMid = rParent + (rChild - rParent) * multiplier;
 
   const xChildMid = CENTER_X + (child.x - CENTER_X) * (rMid / rChild);
   const yChildMid = CENTER_Y + (child.y - CENTER_Y) * (rMid / rChild);
@@ -1942,41 +1955,93 @@ function drawConnection(child, parent, isActive) {
   const largeArcFlag = Math.abs(diff) > Math.PI ? 1 : 0;
   const sweepFlag = diff > 0 ? 1 : 0;
 
-  const pathD = `
-    M ${child.x} ${child.y}
-    L ${xChildMid} ${yChildMid}
-    A ${rMid} ${rMid} 0 ${largeArcFlag} ${sweepFlag} ${xParentMid} ${yParentMid}
-    L ${parent.x} ${parent.y}
-  `.replace(/\s+/g, " ").trim();
+  // Use Math.abs for floating point precision issues since rParent is calculated via Math.hypot
+  const isRound32Node = Math.abs(rParent - RADII["1/8"]) < 1;
 
-  const isPending = !isActive && child.shortName && !isTbdTeam(child.shortName, child.teamName) && child.matchData && (child.matchData.winner === null || child.matchData.winner === undefined);
+  // For 1/16 nodes, the crest is offset 58 units radially outward.
+  // We want the line to start from behind the crest so it passes through the flag.
+  let lineStartX = child.x;
+  let lineStartY = child.y;
+  if (isRound32Node) {
+    const rStart = rChild + 48;
+    lineStartX = CENTER_X + rStart * Math.cos(childAngle);
+    lineStartY = CENTER_Y + rStart * Math.sin(childAngle);
+  }
+
+  const path1D = `M ${lineStartX} ${lineStartY} L ${xChildMid} ${yChildMid}`;
+  const path2ArcD = `M ${xChildMid} ${yChildMid} A ${rMid} ${rMid} 0 ${largeArcFlag} ${sweepFlag} ${xParentMid} ${yParentMid}`;
+  const path2LineD = `M ${xParentMid} ${yParentMid} L ${parent.x} ${parent.y}`;
   
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", pathD);
-  path.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''}`);
+  // For 1/16 nodes, we don't want to color pending matches (gold) to keep the initial bracket clean.
+  // Pending matches are only colored gold in later rounds.
+  const isPending = isRound32Node ? false : (!isActive && child.shortName && !isTbdTeam(child.shortName, child.teamName) && child.matchData && (child.matchData.winner === null || child.matchData.winner === undefined));
+  
+  const isEliminated = child.matchData && child.matchData.winner !== null && !child.isWinner;
+  const hasTeam = child.shortName && !isTbdTeam(child.shortName, child.teamName);
+  
+  // For 1/16 nodes (Round of 32), teams haven't earned their color until they win their first match.
+  // For later rounds, teams keep their color for their incoming line (path1) unless they get eliminated.
+  const shouldColorPath1 = isRound32Node ? isActive : (hasTeam && !isEliminated);
+
+  // Path 1: Straight radial line up to the elbow (where the flag sits)
+  // This line represents the journey the team already took to get here.
+  // If they are eliminated at this stage, we revert this incoming line to grey.
+  const path1 = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path1.setAttribute("d", path1D);
+  path1.setAttribute("class", `bracket-link ${shouldColorPath1 ? 'active' : (isEliminated ? 'eliminated-line' : '')}`);
+  if (shouldColorPath1) {
+    path1.setAttribute("data-team-id", child.teamId);
+    const code = child.shortName.trim().toUpperCase();
+    const teamColor = TEAM_COLORS[code];
+    if (teamColor) {
+      path1.setAttribute("data-team-color", teamColor);
+      path1.style.setProperty("stroke", teamColor, "important");
+    }
+    pathsGroup.appendChild(path1);
+  } else {
+    pathsGroup.insertBefore(path1, pathsGroup.firstChild);
+  }
+
+  // Path 2 Arc: The arc connecting the two opposing nodes
+  const path2Arc = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path2Arc.setAttribute("d", path2ArcD);
+  path2Arc.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
   if (isActive && child && child.teamId) {
-    path.setAttribute("data-team-id", child.teamId);
+    path2Arc.setAttribute("data-team-id", child.teamId);
     if (child.shortName) {
       const code = child.shortName.trim().toUpperCase();
       const teamColor = TEAM_COLORS[code];
       if (teamColor) {
-        path.setAttribute("data-team-color", teamColor);
+        path2Arc.setAttribute("data-team-color", teamColor);
+        path2Arc.style.setProperty("stroke", teamColor, "important");
       }
     }
   }
-  if (isActive && child && child.shortName) {
-    const code = child.shortName.trim().toUpperCase();
-    const teamColor = TEAM_COLORS[code];
-    if (teamColor) {
-      path.style.setProperty("stroke", teamColor, "important");
-      path.style.setProperty("filter", `saturate(0.8) drop-shadow(0 0 2px ${teamColor})`, "important");
-    }
+  
+  if (isActive || isPending) {
+    pathsGroup.appendChild(path2Arc);
+  } else {
+    pathsGroup.insertBefore(path2Arc, pathsGroup.firstChild);
   }
   
-  if (isActive) {
-    pathsGroup.appendChild(path);
+  // Path 2 Line: The straight continuation line to the parent node
+  // This line is ONLY colored if the team actually won the match (isActive)
+  const path2Line = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path2Line.setAttribute("d", path2LineD);
+  path2Line.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
+  if (isActive && child && child.teamId) {
+    path2Line.setAttribute("data-team-id", child.teamId);
+    if (child.shortName) {
+      const code = child.shortName.trim().toUpperCase();
+      const teamColor = TEAM_COLORS[code];
+      if (teamColor) {
+        path2Line.setAttribute("data-team-color", teamColor);
+        path2Line.style.setProperty("stroke", teamColor, "important");
+      }
+    }
+    pathsGroup.appendChild(path2Line);
   } else {
-    pathsGroup.insertBefore(path, pathsGroup.firstChild);
+    pathsGroup.insertBefore(path2Line, pathsGroup.firstChild);
   }
 
   // Draw the connector dot at the elbow/bend (siku-siku)
@@ -2011,15 +2076,11 @@ function drawConnectorDot(x, y, isActive, shortName, teamId, isPending = false) 
     const teamColor = TEAM_COLORS[code];
     if (teamColor) {
       circle.style.setProperty("fill", teamColor, "important");
-      circle.style.setProperty("filter", `drop-shadow(0 0 2px ${teamColor})`, "important");
     }
   }
   
-  if (isActive) {
-    pathsGroup.appendChild(circle);
-  } else {
-    pathsGroup.insertBefore(circle, pathsGroup.firstChild);
-  }
+  // Dots should always be drawn on top of paths, so we unconditionally append them
+  pathsGroup.appendChild(circle);
 }
 
 // Helper to highlight a team's path with their country-specific colors
@@ -2032,11 +2093,9 @@ function highlightTeamPath(teamId, shouldHighlight) {
       if (el.tagName === "path") {
         el.classList.add("highlighted-path");
         el.style.setProperty("stroke", teamColor, "important");
-        el.style.setProperty("filter", `drop-shadow(0 0 6px ${teamColor})`, "important");
       } else if (el.tagName === "circle") {
         el.classList.add("highlighted-node");
         el.style.setProperty("fill", teamColor, "important");
-        el.style.setProperty("filter", `drop-shadow(0 0 5px ${teamColor})`, "important");
       } else {
         el.classList.add("highlighted-node");
         const flagWrapper = el.querySelector(".flag-wrapper");
@@ -2049,25 +2108,21 @@ function highlightTeamPath(teamId, shouldHighlight) {
       if (el.tagName === "path") {
         el.classList.remove("highlighted-path");
         el.style.removeProperty("stroke");
-        el.style.removeProperty("filter");
         // Restore active color if it's an active path
         if (el.classList.contains("active")) {
           const teamColor = el.getAttribute("data-team-color");
           if (teamColor) {
             el.style.setProperty("stroke", teamColor, "important");
-            el.style.setProperty("filter", `drop-shadow(0 0 3px ${teamColor})`, "important");
           }
         }
       } else if (el.tagName === "circle") {
         el.classList.remove("highlighted-node");
         el.style.removeProperty("fill");
-        el.style.removeProperty("filter");
         // Restore active color if active
         if (el.classList.contains("active")) {
           const teamColor = el.getAttribute("data-team-color");
           if (teamColor) {
             el.style.setProperty("fill", teamColor, "important");
-            el.style.setProperty("filter", `drop-shadow(0 0 2px ${teamColor})`, "important");
           }
         }
       } else {
@@ -2092,10 +2147,28 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
 
   const isEliminated = matchData && matchData.winner !== null && !isWinner;
 
+  let finalX = x;
+  let finalY = y;
+  
+  // Move 1/8, 1/4, and 1/2 flags to the elbow (siku-siku / dot) of their outgoing connections
+  if (stage === "1/8" || stage === "1/4" || stage === "1/2") {
+    const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
+    const rChild = RADII[stage];
+    let rParent = 0;
+    if (stage === "1/8") rParent = RADII["1/4"];
+    if (stage === "1/4") rParent = RADII["1/2"];
+    if (stage === "1/2") rParent = RADII["final"];
+    
+    const multiplier = (stage === "1/2") ? 0.6 : 0.3;
+    const rMid = rParent + (rChild - rParent) * multiplier;
+    finalX = CENTER_X + rMid * Math.cos(angle);
+    finalY = CENTER_Y + rMid * Math.sin(angle);
+  }
+
   const node = document.createElement("div");
   node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''}`;
-  node.style.left = `${(x / 10).toFixed(2)}%`;
-  node.style.top = `${(y / 10).toFixed(2)}%`;
+  node.style.left = `${(finalX / 10).toFixed(2)}%`;
+  node.style.top = `${(finalY / 10).toFixed(2)}%`;
 
   if (teamId) {
     node.setAttribute("data-team-id", teamId);
@@ -2131,7 +2204,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     // The crest should appear offsetSvg SVG-units outward radially from the flag node.
     // We must convert SVG units → DOM px using the wrapper's actual rendered size.
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetSvg = 58; // SVG units outward (flag at r=435, crest target ~r=493) — wider gap between flag & crest
+    const offsetSvg = 58; // SVG units outward (flag at r=395, crest target ~r=453)
     
     // Apply once layout is painted so offsetWidth is accurate
     requestAnimationFrame(() => {
