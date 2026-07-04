@@ -18,28 +18,38 @@ export default async function handler(req, res) {
     if (data.playoff && data.playoff.rounds) {
       const filteredRounds = data.playoff.rounds.map(round => {
         return {
-          roundName: round.roundName,
+          participantCount: round.participantCount,
+          stage: round.stage,
+          started: round.started,
           matchups: round.matchups.map(matchup => {
             return {
-              matchId: matchup.matchId,
+              homeTeamId: matchup.homeTeamId,
+              awayTeamId: matchup.awayTeamId,
+              drawOrder: matchup.drawOrder,
+              stage: matchup.stage,
+              bestOf: matchup.bestOf,
               winner: matchup.winner,
-              homeTeam: typeof matchup.homeTeam === 'string' ? { name: matchup.homeTeam, shortName: matchup.homeTeam } : (matchup.homeTeam ? {
-                name: matchup.homeTeam.name,
-                shortName: matchup.homeTeam.shortName,
-                score: matchup.homeTeam.score
-              } : null),
-              awayTeam: typeof matchup.awayTeam === 'string' ? { name: matchup.awayTeam, shortName: matchup.awayTeam } : (matchup.awayTeam ? {
-                name: matchup.awayTeam.name,
-                shortName: matchup.awayTeam.shortName,
-                score: matchup.awayTeam.score
-              } : null),
+              homeScore: matchup.homeScore,
+              awayScore: matchup.awayScore,
+              homeTeam: matchup.homeTeam,
+              awayTeam: matchup.awayTeam,
+              homeTeamShortName: matchup.homeTeamShortName,
+              awayTeamShortName: matchup.awayTeamShortName,
+              tbdTeam1: matchup.tbdTeam1,
+              tbdTeam2: matchup.tbdTeam2,
               matches: (matchup.matches || []).map(m => {
                 return {
                   matchId: m.matchId,
+                  home: m.home,
+                  away: m.away,
+                  pageUrl: m.pageUrl,
                   status: m.status ? {
                     utcTime: m.status.utcTime,
                     finished: m.status.finished,
                     started: m.status.started,
+                    cancelled: m.status.cancelled,
+                    awarded: m.status.awarded,
+                    scoreStr: m.status.scoreStr,
                     reason: m.status.reason
                   } : null
                 };
