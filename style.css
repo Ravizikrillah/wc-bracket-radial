@@ -763,6 +763,10 @@ h1 {
     justify-content: center !important;
     align-items: center !important;
   }
+
+  .radial-bracket-wrapper {
+    max-width: min(88vw, 85vh) !important;
+  }
 }
 
 /* Force bracket to utilize maximum screen width on mobile and tablets */
