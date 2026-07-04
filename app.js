@@ -2165,12 +2165,16 @@ function drawConnection(child, parent, isActive) {
   // Pending matches are only colored gold in later rounds.
   const isPending = isRound32Node ? false : (!isActive && child.shortName && !isTbdTeam(child.shortName, child.teamName) && child.matchData && (child.matchData.winner === null || child.matchData.winner === undefined));
   
-  const isEliminated = child.matchData && child.matchData.winner !== null && !child.isWinner;
+  // A team is eliminated if they lost their current match OR if they are in the global eliminated set.
+  const isEliminated = (child.matchData && child.matchData.winner !== null && !child.isWinner) || 
+                       (child.teamId && eliminatedTeamIds.has(child.teamId));
+                       
   const hasTeam = child.shortName && !isTbdTeam(child.shortName, child.teamName);
   
   // For 1/16 nodes (Round of 32), teams haven't earned their color until they win their first match.
   // For later rounds, teams keep their color for their incoming line (path1) unless they get eliminated.
-  const shouldColorPath1 = isRound32Node ? isActive : (hasTeam && !isEliminated);
+  const shouldColorPath1 = isRound32Node ? (isActive && !isEliminated) : (hasTeam && !isEliminated);
+  const shouldColorPath2 = isActive && !isEliminated;
 
   // Path 1: Straight radial line up to the elbow (where the flag sits)
   // This line represents the journey the team already took to get here.
@@ -2205,8 +2209,8 @@ function drawConnection(child, parent, isActive) {
   path2Arc.setAttribute("d", path2ArcD);
   path2Arc.setAttribute("pathLength", "1");
   path2Arc.style.setProperty("--anim-delay", `${animDelay}s`);
-  path2Arc.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isPending ? 'pending' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
-  if (isActive && child && child.teamId) {
+  path2Arc.setAttribute("class", `bracket-link ${shouldColorPath2 ? 'active' : ''} ${isPending ? 'pending' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
+  if (shouldColorPath2 && child && child.teamId) {
     path2Arc.setAttribute("data-team-id", child.teamId);
     if (child.shortName) {
       const code = child.shortName.trim().toUpperCase();
@@ -2218,7 +2222,7 @@ function drawConnection(child, parent, isActive) {
     }
   }
   
-  if (isActive || isPending) {
+  if (shouldColorPath2 || isPending) {
     pathsGroup.appendChild(path2Arc);
   } else {
     pathsGroup.insertBefore(path2Arc, pathsGroup.firstChild);
@@ -2230,8 +2234,8 @@ function drawConnection(child, parent, isActive) {
   path2Line.setAttribute("d", path2LineD);
   path2Line.setAttribute("pathLength", "1");
   path2Line.style.setProperty("--anim-delay", `${animDelay}s`);
-  path2Line.setAttribute("class", `bracket-link ${isActive ? 'active' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
-  if (isActive && child && child.teamId) {
+  path2Line.setAttribute("class", `bracket-link ${shouldColorPath2 ? 'active' : ''} ${isEliminated ? 'eliminated-line' : ''}`);
+  if (shouldColorPath2 && child && child.teamId) {
     path2Line.setAttribute("data-team-id", child.teamId);
     if (child.shortName) {
       const code = child.shortName.trim().toUpperCase();
@@ -2248,10 +2252,10 @@ function drawConnection(child, parent, isActive) {
 
   // Draw the connector dot at the elbow/bend (siku-siku)
   if (rParent > 0) {
-    drawConnectorDot(xChildMid, yChildMid, isActive, child.shortName, child.teamId, isPending);
+    drawConnectorDot(xChildMid, yChildMid, shouldColorPath2, child.shortName, child.teamId, isPending);
     // Also draw a dot at the parent node position (end of the line) ONLY for the final match
     if (rParent === RADII["final"] || rParent === 90) {
-      drawConnectorDot(parent.x, parent.y, isActive, child.shortName, child.teamId, isPending);
+      drawConnectorDot(parent.x, parent.y, shouldColorPath2, child.shortName, child.teamId, isPending);
     }
   }
 }
@@ -2347,7 +2351,11 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
   // If the node is TBD, do not render any HTML flag/crest element (only the dot remains visible)
   if (isTbd) return;
 
-  const isEliminated = matchData && matchData.winner !== null && !isWinner;
+  // A team is eliminated if they lost their current match OR if they are in the global eliminated set.
+  const isEliminated = (matchData && matchData.winner !== null && !isWinner) || 
+                       (teamId && eliminatedTeamIds.has(teamId));
+
+  const shouldHighlightAsWinner = isWinner && !isEliminated;
 
   let finalX = x;
   let finalY = y;
@@ -2370,7 +2378,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
   const isLive = isLiveStreamAvailable(matchData);
 
   const node = document.createElement("div");
-  node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''} ${isLive ? 'live-match' : ''}`;
+  node.className = `bracket-node ${shouldHighlightAsWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''} ${isLive ? 'live-match' : ''}`;
   node.style.left = `${(finalX / 10).toFixed(2)}%`;
   node.style.top = `${(finalY / 10).toFixed(2)}%`;
 
