@@ -1578,12 +1578,12 @@ const CENTER_Y = 491; // shifted upward by 9px
 
 // Radii for each tournament stage
 const RADII = {
-  "crest": 475,
-  "1/16_dot": 365,
-  "1/16": 395,
-  "1/8": 325,
-  "1/4": 245,
-  "1/2": 165,
+  "crest": 485,
+  "1/16_dot": 385,
+  "1/16": 415,
+  "1/8": 335,
+  "1/4": 255,
+  "1/2": 170,
   "final": 40
 };
 
@@ -1693,7 +1693,7 @@ function renderBracket(data) {
   }
 
   // Draw 1/16 nodes
-  const CREST_OFFSET_SVG = 58; // must match the offsetSvg in createHtmlNode
+  const CREST_OFFSET_SVG = 65; // must match the offsetSvg in createHtmlNode
   leafMatchups.forEach((matchup, mIdx) => {
     // For the first half (slots 0-15: Matchups 9-16), Home is slot1 (first) and Away is slot2 (second).
     // For the second half (slots 16-31: Matchups 8-1), Away is slot1 (first) and Home is slot2 (second) to maintain clockwise order.
@@ -1963,7 +1963,9 @@ function drawConnection(child, parent, isActive) {
   let lineStartX = child.x;
   let lineStartY = child.y;
   if (isRound32Node) {
-    const rStart = rChild + 48;
+    const isSwiss = (child.shortName && child.shortName.trim().toUpperCase() === "SUI") || 
+                    (child.teamName && child.teamName.trim().toLowerCase() === "switzerland");
+    const rStart = isSwiss ? rChild + 20 : (rChild + 48);
     lineStartX = CENTER_X + rStart * Math.cos(childAngle);
     lineStartY = CENTER_Y + rStart * Math.sin(childAngle);
   }
@@ -2217,7 +2219,7 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     // The crest should appear offsetSvg SVG-units outward radially from the flag node.
     // We must convert SVG units → DOM px using the wrapper's actual rendered size.
     const angle = Math.atan2(y - CENTER_Y, x - CENTER_X);
-    const offsetSvg = 58; // SVG units outward (flag at r=395, crest target ~r=453)
+    const offsetSvg = 65; // SVG units outward (flag at r=395, crest target ~r=453)
     
     // Apply once layout is painted so offsetWidth is accurate
     requestAnimationFrame(() => {

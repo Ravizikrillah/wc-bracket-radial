@@ -88,41 +88,44 @@ class ProxyHandler(SimpleHTTPRequestHandler):
                         for r in data["playoff"]["rounds"]:
                             filtered_matchups = []
                             for m in r.get("matchups", []):
-                                home_team = m.get("homeTeam")
-                                away_team = m.get("awayTeam")
-                                
-                                home_obj = None
-                                if isinstance(home_team, str):
-                                    home_obj = {"name": home_team, "shortName": home_team}
-                                elif home_team:
-                                    home_obj = {"name": home_team.get("name"), "shortName": home_team.get("shortName"), "score": home_team.get("score")}
-                                    
-                                away_obj = None
-                                if isinstance(away_team, str):
-                                    away_obj = {"name": away_team, "shortName": away_team}
-                                elif away_team:
-                                    away_obj = {"name": away_team.get("name"), "shortName": away_team.get("shortName"), "score": away_team.get("score")}
-
                                 filtered_matchups.append({
-                                    "matchId": m.get("matchId"),
+                                    "homeTeamId": m.get("homeTeamId"),
+                                    "awayTeamId": m.get("awayTeamId"),
+                                    "drawOrder": m.get("drawOrder"),
+                                    "stage": m.get("stage"),
+                                    "bestOf": m.get("bestOf"),
                                     "winner": m.get("winner"),
-                                    "homeTeam": home_obj,
-                                    "awayTeam": away_obj,
+                                    "homeScore": m.get("homeScore"),
+                                    "awayScore": m.get("awayScore"),
+                                    "homeTeam": m.get("homeTeam"),
+                                    "awayTeam": m.get("awayTeam"),
+                                    "homeTeamShortName": m.get("homeTeamShortName"),
+                                    "awayTeamShortName": m.get("awayTeamShortName"),
+                                    "tbdTeam1": m.get("tbdTeam1"),
+                                    "tbdTeam2": m.get("tbdTeam2"),
                                     "matches": [
                                         {
                                             "matchId": match.get("matchId"),
+                                            "home": match.get("home"),
+                                            "away": match.get("away"),
+                                            "pageUrl": match.get("pageUrl"),
                                             "status": {
                                                 "utcTime": match.get("status", {}).get("utcTime"),
                                                 "finished": match.get("status", {}).get("finished"),
                                                 "started": match.get("status", {}).get("started"),
+                                                "cancelled": match.get("status", {}).get("cancelled"),
+                                                "awarded": match.get("status", {}).get("awarded"),
+                                                "scoreStr": match.get("status", {}).get("scoreStr"),
                                                 "reason": match.get("status", {}).get("reason")
                                             } if match.get("status") else None
                                         } for match in m.get("matches", [])
                                     ]
                                 })
                             filtered_rounds.append({
-                                "roundName": r.get("roundName"),
-                                "matchups": filtered_matchups
+                                "participantCount": r.get("participantCount"),
+                                "stage": r.get("stage"),
+                                "matchups": filtered_matchups,
+                                "started": r.get("started")
                             })
                             
                         filtered_data = {"playoff": {"rounds": filtered_rounds}}
