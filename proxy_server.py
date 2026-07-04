@@ -13,9 +13,11 @@ Default port: 8000
 import sys
 import os
 import socket
+import ssl
 import json
 import urllib.request
 import urllib.parse
+import urllib.error
 from http.server import HTTPServer, SimpleHTTPRequestHandler
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
@@ -23,6 +25,7 @@ FOTMOB_BASE = "https://www.fotmob.com/api"
 
 BRACKET_PREFIX = "/api/tournament/live-bracket"
 MATCH_DETAILS_PREFIX = "/api/tournament/match-details"
+CHECK_STREAM_PREFIX = "/api/tournament/check-stream"
 
 # Headers that FotMob expects (mirrors your curl command)
 FOTMOB_HEADERS = {
@@ -53,6 +56,8 @@ class ProxyHandler(SimpleHTTPRequestHandler):
             self._proxy_bracket_data()
         elif self.path.startswith(MATCH_DETAILS_PREFIX):
             self._proxy_match_details()
+        elif self.path.startswith(CHECK_STREAM_PREFIX):
+            self._check_stream_availability()
         else:
             super().do_GET()
 
@@ -232,6 +237,57 @@ class ProxyHandler(SimpleHTTPRequestHandler):
             error_body = json.dumps({"error": str(exc)}).encode()
             self.wfile.write(error_body)
             print(f"[proxy] Error proxying {self.path!r}: {exc}")
+
+    def _check_stream_availability(self):
+        parsed_url = urllib.parse.urlparse(self.path)
+        query_params = urllib.parse.parse_qs(parsed_url.query)
+        stream_url = query_params.get("url", [None])[0]
+        
+        if not stream_url:
+            self.send_response(400)
+            self._add_cors_headers()
+            self.end_headers()
+            self.wfile.write(b'{"error": "Missing url parameter"}')
+            return
+            
+        try:
+            req = urllib.request.Request(
+                stream_url,
+                headers={
+                    "User-Agent": (
+                        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                        "AppleWebKit/537.36 (KHTML, like Gecko) "
+                        "Chrome/149.0.0.0 Safari/537.36"
+                    )
+                }
+            )
+            # Bypass SSL certificate verification for embedindia.st self-signed certificates
+            ssl_context = ssl._create_unverified_context()
+            with urllib.request.urlopen(req, timeout=3.0, context=ssl_context) as response:
+                status_code = response.getcode()
+                available = (status_code == 200)
+        except urllib.error.HTTPError as e:
+            print(f"[proxy] Stream check HTTP status {e.code} for {stream_url}")
+            # If the status is 404, it definitely doesn't exist.
+            # If it's 403 (Forbidden) or similar, it's likely Cloudflare blocking Python, but the stream is online.
+            available = (e.code != 404)
+        except urllib.error.URLError as e:
+            print(f"[proxy] Stream check URL error for {stream_url}: {e}")
+            reason_str = str(e.reason).lower()
+            # If it is an SSL error, the server is up but certificate verification failed.
+            if "ssl" in reason_str or "certificate" in reason_str:
+                available = True
+            else:
+                available = False
+        except Exception as e:
+            print(f"[proxy] Stream check connection failed for {stream_url}: {e}")
+            available = False
+            
+        self.send_response(200)
+        self._add_cors_headers()
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(json.dumps({"available": available}).encode("utf-8"))
 
     def _add_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")

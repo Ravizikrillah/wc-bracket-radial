@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>World Cup Radial Playoff Bracket</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.40">
+  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.41">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -113,12 +113,41 @@
         <i class="fa-solid fa-location-dot"></i> <span id="tooltip-venue"></span>
       </div>
       <div class="tooltip-date" id="tooltip-date">2026-06-29 18:30 UTC</div>
+      <div id="tooltip-live-cta" class="tooltip-live-cta hidden">
+        <i class="fa-solid fa-circle-play"></i> Click to Watch Live Stream
+      </div>
     </div>
   </div>
 </main>
 </div>
 
+  <!-- Live Stream Modal -->
+  <div id="live-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title-wrapper">
+          <span class="live-pulse-dot"></span>
+          <h2 id="modal-match-title">Live Match Stream</h2>
+        </div>
+        <button id="modal-close-btn" class="modal-close-btn">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-stream-selector">
+        <button id="btn-stream-fox" class="stream-tab-btn active" data-stream="fox">
+          <i class="fa-solid fa-play"></i> FOX Stream
+        </button>
+        <button id="btn-stream-tsn" class="stream-tab-btn" data-stream="tsn">
+          <i class="fa-solid fa-play"></i> TSN Stream
+        </button>
+      </div>
+      <div class="modal-video-container">
+        <iframe id="live-stream-iframe" src="" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="app.js?v=2.0.40"></script>
+  <script src="app.js?v=2.0.41"></script>
 </body>
 </html>

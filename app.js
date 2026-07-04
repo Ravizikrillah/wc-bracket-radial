@@ -1596,6 +1596,193 @@ const statusDot = document.querySelector(".status-indicator .dot");
 const statusText = document.querySelector(".status-indicator .status-text");
 const tooltip = document.getElementById("match-tooltip");
 
+// Live Stream Modal Elements
+const liveModal = document.getElementById("live-modal");
+const modalMatchTitle = document.getElementById("modal-match-title");
+const modalCloseBtn = document.getElementById("modal-close-btn");
+const iframePlayer = document.getElementById("live-stream-iframe");
+const btnStreamFox = document.getElementById("btn-stream-fox");
+const btnStreamTsn = document.getElementById("btn-stream-tsn");
+
+// Live Stream URL helper
+function getLiveStreamUrls(matchData) {
+  if (!matchData || !matchData.matches || !matchData.matches[0]) return null;
+  const match = matchData.matches[0];
+  const status = match.status;
+  if (!status || !status.utcTime) return null;
+  
+  // Format Date to YYYY-MM-DD
+  // Add 2 hours timezone correction to fix FotMob's 2026 World Cup match times API bug
+  const correctedDate = new Date(new Date(status.utcTime).getTime() + (2 * 60 * 60 * 1000));
+  const year = correctedDate.getUTCFullYear();
+  const month = String(correctedDate.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(correctedDate.getUTCDate()).padStart(2, '0');
+  const datePart = `${year}-${month}-${day}`;
+  
+  // Short names (lowercase, 3 digits)
+  const homeShort = (matchData.homeTeamShortName || "").trim().toLowerCase();
+  const awayShort = (matchData.awayTeamShortName || "").trim().toLowerCase();
+  
+  if (!homeShort || !awayShort) return null;
+  
+  const matchSlug = `${homeShort}-${awayShort}`;
+  
+  return {
+    tsn: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}?autoplay=1`,
+    fox: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}/fox?autoplay=1`
+  };
+}
+
+// Check if live stream is available (during match OR 10 minutes before start OR up to 10 minutes after finished)
+function isLiveStreamAvailable(matchData) {
+  if (!matchData || !matchData.matches || !matchData.matches[0]) return false;
+  const match = matchData.matches[0];
+  const status = match.status;
+  if (!status) return false;
+  
+  if (status.finished) {
+    const matchId = match.matchId;
+    if (!matchId) return false;
+    
+    // Safety cap: If more than 4 hours (240 minutes) have passed since match start,
+    // the match is definitely long over and the stream should be inactive.
+    if (status.utcTime) {
+      // Add 2 hours timezone correction to fix FotMob's 2026 World Cup match times API bug
+      const startTime = new Date(status.utcTime).getTime() + (2 * 60 * 60 * 1000);
+      const now = Date.now();
+      if (now - startTime > 240 * 60 * 1000) {
+        return false;
+      }
+    }
+
+    // Retrieve or save when we first detected that the match status changed to finished
+    let finishedTime = localStorage.getItem(`match_finished_time_${matchId}`);
+    if (!finishedTime) {
+      finishedTime = Date.now().toString();
+      localStorage.setItem(`match_finished_time_${matchId}`, finishedTime);
+    }
+    
+    const finishedTimestamp = parseInt(finishedTime, 10);
+    const now = Date.now();
+    const tenMinutesInMs = 10 * 60 * 1000;
+    
+    return (now - finishedTimestamp) <= tenMinutesInMs;
+  }
+  
+  if (status.started) return true;
+  
+  // Upcoming match: Check if it's within 10 minutes before start time
+  if (status.utcTime) {
+    // Add 2 hours timezone correction to fix FotMob's 2026 World Cup match times API bug
+    const startTime = new Date(status.utcTime).getTime() + (2 * 60 * 60 * 1000);
+    const now = Date.now();
+    const tenMinutesInMs = 10 * 60 * 1000;
+    return now >= (startTime - tenMinutesInMs);
+  }
+  
+  return false;
+}
+
+async function checkStreamUrlAvailable(url) {
+  try {
+    const res = await fetch(`/api/tournament/check-stream?url=${encodeURIComponent(url)}`);
+    if (!res.ok) return false;
+    const data = await res.json();
+    return !!data.available;
+  } catch (e) {
+    console.warn("Error checking stream availability", e);
+    return false;
+  }
+}
+
+let activeStreamUrls = null;
+
+async function openLiveStreamModal(matchData) {
+  const urls = getLiveStreamUrls(matchData);
+  if (!urls) return;
+
+  // Show modal immediately with loading state
+  modalMatchTitle.textContent = "Checking Stream Status...";
+  btnStreamFox.style.display = "none";
+  btnStreamTsn.style.display = "none";
+  iframePlayer.style.display = "none";
+  iframePlayer.src = "";
+  liveModal.classList.remove("hidden");
+
+  // Check streams in parallel
+  const [foxOk, tsnOk] = await Promise.all([
+    checkStreamUrlAvailable(urls.fox),
+    checkStreamUrlAvailable(urls.tsn)
+  ]);
+
+  if (!foxOk && !tsnOk) {
+    modalMatchTitle.textContent = "No Live Stream Channels Available";
+    return;
+  }
+
+  activeStreamUrls = urls;
+  modalMatchTitle.textContent = `${matchData.homeTeam} vs ${matchData.awayTeam} - LIVE`;
+
+  let defaultStream = null;
+  if (foxOk) {
+    btnStreamFox.style.display = "inline-flex";
+    defaultStream = "fox";
+  }
+  if (tsnOk) {
+    btnStreamTsn.style.display = "inline-flex";
+    if (!defaultStream) defaultStream = "tsn";
+  }
+
+  // Active default stream tab
+  if (defaultStream === "fox") {
+    btnStreamFox.classList.add("active");
+    btnStreamTsn.classList.remove("active");
+    iframePlayer.src = urls.fox;
+  } else {
+    btnStreamTsn.classList.add("active");
+    btnStreamFox.classList.remove("active");
+    iframePlayer.src = urls.tsn;
+  }
+  
+  iframePlayer.style.display = "block";
+}
+
+function closeLiveStreamModal() {
+  liveModal.classList.add("hidden");
+  iframePlayer.src = ""; // Stop video playback
+  activeStreamUrls = null;
+}
+
+// Add event listeners for modal controls
+if (modalCloseBtn) {
+  modalCloseBtn.addEventListener("click", closeLiveStreamModal);
+}
+if (liveModal) {
+  liveModal.addEventListener("click", (e) => {
+    if (e.target === liveModal) {
+      closeLiveStreamModal();
+    }
+  });
+}
+if (btnStreamFox) {
+  btnStreamFox.addEventListener("click", () => {
+    if (activeStreamUrls) {
+      btnStreamFox.classList.add("active");
+      btnStreamTsn.classList.remove("active");
+      iframePlayer.src = activeStreamUrls.fox;
+    }
+  });
+}
+if (btnStreamTsn) {
+  btnStreamTsn.addEventListener("click", () => {
+    if (activeStreamUrls) {
+      btnStreamTsn.classList.add("active");
+      btnStreamFox.classList.remove("active");
+      iframePlayer.src = activeStreamUrls.tsn;
+    }
+  });
+}
+
 const TBD_SHORT_NAMES = ["TBD", "EF1", "EF2", "EF3", "EF4", "EF5", "EF6", "EF7", "EF8", "WQ1", "WQ2", "WQ3", "WQ4", "WS1", "WS2", "LS1", "LS2"];
 
 function isTbdTeam(shortName, teamName) {
@@ -2180,8 +2367,10 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     finalY = CENTER_Y + rMid * Math.sin(angle);
   }
 
+  const isLive = isLiveStreamAvailable(matchData);
+
   const node = document.createElement("div");
-  node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''}`;
+  node.className = `bracket-node ${isWinner ? 'winner-path' : ''} ${isEliminated ? 'eliminated' : ''} ${isLive ? 'live-match' : ''}`;
   node.style.left = `${(finalX / 10).toFixed(2)}%`;
   node.style.top = `${(finalY / 10).toFixed(2)}%`;
 
@@ -2250,6 +2439,16 @@ function createHtmlNode(x, y, teamId, shortName, isWinner, matchData, stage) {
     }
     highlightTeamPath(teamId, false);
   });
+
+  // Handle click to play live stream if live
+  if (isLive) {
+    node.addEventListener("click", (e) => {
+      if (!isPredictionMode) {
+        e.stopPropagation();
+        openLiveStreamModal(matchData);
+      }
+    });
+  }
 
   // Handle Prediction Click
   if (isPredictionMode && teamId && matchData) {
@@ -2343,7 +2542,11 @@ async function showTooltip(e, match, stage) {
   const matchId = firstMatch ? firstMatch.matchId : null;
   activeTooltipMatchId = matchId;
 
-  const matchDate = new Date(firstMatch ? firstMatch.status.utcTime : Date.now());
+  let matchDate = new Date(firstMatch ? firstMatch.status.utcTime : Date.now());
+  if (firstMatch && firstMatch.status && firstMatch.status.utcTime) {
+    // Add 2 hours timezone correction to fix FotMob's 2026 World Cup match times API bug
+    matchDate = new Date(matchDate.getTime() + (2 * 60 * 60 * 1000));
+  }
   const formattedDate = matchDate.toLocaleDateString('en-US', options);
 
   document.getElementById("tooltip-stage").textContent = `${stage === '1/16' ? 'Round of 32' : stage === '1/8' ? 'Round of 16' : stage === '1/4' ? 'Quarter-finals' : stage === '1/2' ? 'Semi-finals' : 'Final'}`;
@@ -2362,6 +2565,16 @@ async function showTooltip(e, match, stage) {
     statusBadge.textContent = "Upcoming";
     statusBadge.style.background = "rgba(255, 255, 255, 0.08)";
     statusBadge.style.color = "var(--text-secondary)";
+  }
+
+  const tooltipLiveCta = document.getElementById("tooltip-live-cta");
+  const isLive = isLiveStreamAvailable(match);
+  if (tooltipLiveCta) {
+    if (isLive) {
+      tooltipLiveCta.classList.remove("hidden");
+    } else {
+      tooltipLiveCta.classList.add("hidden");
+    }
   }
 
   const tbdPlaceholder = "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 30'><circle cx='15' cy='15' r='14' fill='%231e212a' stroke='%23ffffff' stroke-opacity='0.1' stroke-width='1.5'/><text x='50%' y='62%' font-size='13' font-weight='bold' fill='%238f9cae' font-family='system-ui,sans-serif' text-anchor='middle'>?</text></svg>";
