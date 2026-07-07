@@ -1,16 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>World Cup Radial Playoff Bracket</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
-  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.42">
+  <link class="cache-buster" rel="stylesheet" href="style.css?v=2.0.43">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Space+Grotesk:wght@400;700&display=swap"
+    rel="stylesheet">
 </head>
+
 <body>
   <div class="app-container">
     <header class="app-header">
@@ -20,7 +24,7 @@
       </div>
       <h1>Radial Knockout Bracket</h1>
       <p class="subtitle">Interactive visual representation of the tournament stages</p>
-      
+
       <div class="header-actions">
         <button id="prediction-btn" class="btn secondary">
           <i class="fa-solid fa-gamepad"></i> Enter Prediction Mode
@@ -41,7 +45,8 @@
     <main class="bracket-container">
       <div class="radial-bracket-wrapper">
         <!-- SVG container for connection lines -->
-        <svg id="bracket-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet" shape-rendering="geometricPrecision">
+        <svg id="bracket-svg" viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid meet"
+          shape-rendering="geometricPrecision">
           <defs>
             <radialGradient id="center-glow" cx="50%" cy="50%" r="50%">
               <stop offset="0%" stop-color="var(--gold-color-alpha)" />
@@ -59,7 +64,7 @@
               <feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="3" result="noise" />
               <feColorMatrix type="matrix" values="0 0 0 0 0   0 0 0 0 0   0 0 0 0 0  0 0 0 0.025 0" />
             </filter>
-            
+
             <!-- Gradient for unassigned lines (fades from gold to dark grey outwards) -->
             <radialGradient id="unassigned-line-grad" cx="500" cy="491" r="500" gradientUnits="userSpaceOnUse">
               <stop offset="0%" stop-color="#ffa751" stop-opacity="1" />
@@ -68,12 +73,12 @@
               <stop offset="100%" stop-color="#171615" stop-opacity="1" />
             </radialGradient>
           </defs>
-          
+
           <!-- Background Glow -->
           <circle cx="500" cy="491" r="300" fill="url(#center-glow)" />
-          
+
           <!-- Removed Noise Layer <rect> per user request -->
-          
+
           <!-- Concentric Ring Guidelines (Removed per user request) -->
           <!-- Bracket Paths group -->
           <g id="paths-group"></g>
@@ -81,45 +86,45 @@
 
         <!-- HTML Overlay elements for nodes/cards -->
         <div id="nodes-overlay" class="nodes-overlay"></div>
-        
+
         <!-- Central Trophy Area -->
         <div class="center-trophy">
           <img src="assets/FIFA-World-Cup-football-trophy.png" alt="World Cup Trophy" class="trophy-img">
         </div>
 
-    <!-- Detailed Match Tooltip Card (Centered inside bracket) -->
-    <div id="match-tooltip" class="match-tooltip hidden">
-      <div class="tooltip-header">
-        <span class="stage-badge" id="tooltip-stage">1/16 Stage</span>
-        <span class="status-badge" id="tooltip-status">Finished</span>
-      </div>
-      <div class="tooltip-matchup">
-        <div class="tooltip-team home">
-          <img id="tooltip-home-flag" src="" alt="" class="flag">
-          <span id="tooltip-home-name">Germany</span>
+        <!-- Detailed Match Tooltip Card (Centered inside bracket) -->
+        <div id="match-tooltip" class="match-tooltip hidden">
+          <div class="tooltip-header">
+            <span class="stage-badge" id="tooltip-stage">1/16 Stage</span>
+            <span class="status-badge" id="tooltip-status">Finished</span>
+          </div>
+          <div class="tooltip-matchup">
+            <div class="tooltip-team home">
+              <img id="tooltip-home-flag" src="" alt="" class="flag">
+              <span id="tooltip-home-name">Germany</span>
+            </div>
+            <div class="tooltip-score">
+              <span id="tooltip-home-score">1</span>
+              <span class="score-divider">-</span>
+              <span id="tooltip-away-score">1</span>
+            </div>
+            <div class="tooltip-team away">
+              <span id="tooltip-away-name">Paraguay</span>
+              <img id="tooltip-away-flag" src="" alt="" class="flag">
+            </div>
+          </div>
+          <div id="tooltip-extra" class="tooltip-extra">After penalties</div>
+          <div id="tooltip-location" class="tooltip-location hidden">
+            <i class="fa-solid fa-location-dot"></i> <span id="tooltip-venue"></span>
+          </div>
+          <div class="tooltip-date" id="tooltip-date">2026-06-29 18:30 UTC</div>
+          <div id="tooltip-live-cta" class="tooltip-live-cta hidden">
+            <i class="fa-solid fa-circle-play"></i> Click to Watch Live Stream
+          </div>
         </div>
-        <div class="tooltip-score">
-          <span id="tooltip-home-score">1</span>
-          <span class="score-divider">-</span>
-          <span id="tooltip-away-score">1</span>
-        </div>
-        <div class="tooltip-team away">
-          <span id="tooltip-away-name">Paraguay</span>
-          <img id="tooltip-away-flag" src="" alt="" class="flag">
-        </div>
       </div>
-      <div id="tooltip-extra" class="tooltip-extra">After penalties</div>
-      <div id="tooltip-location" class="tooltip-location hidden">
-        <i class="fa-solid fa-location-dot"></i> <span id="tooltip-venue"></span>
-      </div>
-      <div class="tooltip-date" id="tooltip-date">2026-06-29 18:30 UTC</div>
-      <div id="tooltip-live-cta" class="tooltip-live-cta hidden">
-        <i class="fa-solid fa-circle-play"></i> Click to Watch Live Stream
-      </div>
-    </div>
+    </main>
   </div>
-</main>
-</div>
 
   <!-- Live Stream Modal -->
   <div id="live-modal" class="modal-overlay hidden">
@@ -142,12 +147,14 @@
         </button>
       </div>
       <div class="modal-video-container">
-        <iframe id="live-stream-iframe" src="" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
+        <iframe id="live-stream-iframe" src="" frameborder="0"
+          allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>
       </div>
     </div>
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="app.js?v=2.0.42"></script>
+  <script src="app.js?v=2.0.43"></script>
 </body>
+
 </html>

@@ -1605,7 +1605,7 @@ const btnStreamFox = document.getElementById("btn-stream-fox");
 const btnStreamTsn = document.getElementById("btn-stream-tsn");
 
 // Live Stream URL helper
-function getLiveStreamUrls(matchData) {
+async function getLiveStreamUrls(matchData) {
   if (!matchData || !matchData.matches || !matchData.matches[0]) return null;
   const match = matchData.matches[0];
   const status = match.status;
@@ -1614,9 +1614,44 @@ function getLiveStreamUrls(matchData) {
   // Format Date to YYYY-MM-DD
   // Add 2 hours timezone correction to fix FotMob's 2026 World Cup match times API bug
   const correctedDate = new Date(new Date(status.utcTime).getTime() + (2 * 60 * 60 * 1000));
-  const year = correctedDate.getUTCFullYear();
-  const month = String(correctedDate.getUTCMonth() + 1).padStart(2, '0');
-  const day = String(correctedDate.getUTCDate()).padStart(2, '0');
+  
+  // Fetch details to find the venue/city
+  let city = null;
+  try {
+    const details = await getMatchDetails(match.matchId);
+    city = details?.content?.matchFacts?.infoBox?.Stadium?.city || null;
+  } catch (e) {
+    console.warn("Could not fetch city for match details", e);
+  }
+  
+  // Determine timezone offset based on city (during DST in July 2026)
+  let offsetHours = -5; // Default to Central Time (e.g. CDT/CST) as a safe middle ground
+  if (city) {
+    const cityName = city.toLowerCase().trim();
+    if (cityName.includes("vancouver") || cityName.includes("seattle") || cityName.includes("los angeles") || cityName.includes("san francisco") || cityName.includes("santa clara") || cityName.includes("inglewood")) {
+      offsetHours = -7; // PDT
+    } else if (cityName.includes("mexico") || cityName.includes("guadalajara") || cityName.includes("monterrey")) {
+      offsetHours = -6; // CST (Mexico CST is UTC-6)
+    } else if (cityName.includes("dallas") || cityName.includes("houston") || cityName.includes("kansas")) {
+      offsetHours = -5; // CDT
+    } else if (cityName.includes("toronto") || cityName.includes("atlanta") || cityName.includes("boston") || cityName.includes("miami") || cityName.includes("philadelphia") || cityName.includes("new york") || cityName.includes("new jersey")) {
+      offsetHours = -4; // EDT
+    }
+  } else {
+    // Fallback: If we do not have the city, guess based on kickoff hour (in UTC corrected)
+    const utcHour = correctedDate.getUTCHours();
+    if (utcHour >= 2 && utcHour <= 6) {
+      offsetHours = -7; // West Coast match
+    } else {
+      offsetHours = -4; // East Coast/Central match
+    }
+  }
+  
+  // Convert corrected UTC date to local venue date
+  const venueDate = new Date(correctedDate.getTime() + (offsetHours * 60 * 60 * 1000));
+  const year = venueDate.getUTCFullYear();
+  const month = String(venueDate.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(venueDate.getUTCDate()).padStart(2, '0');
   const datePart = `${year}-${month}-${day}`;
   
   // Short names (lowercase, 3 digits)
@@ -1628,8 +1663,8 @@ function getLiveStreamUrls(matchData) {
   const matchSlug = `${homeShort}-${awayShort}`;
   
   return {
-    tsn: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}?autoplay=1`,
-    fox: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}/fox?autoplay=1`
+    tsn: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}?autoplay=1&muted=1&mute=1`,
+    fox: `https://embedindia.st/embed/wc/${datePart}/${matchSlug}/fox?autoplay=1&muted=1&mute=1`
   };
 }
 
@@ -1683,68 +1718,26 @@ function isLiveStreamAvailable(matchData) {
   return false;
 }
 
-async function checkStreamUrlAvailable(url) {
-  try {
-    const res = await fetch(`/api/tournament/check-stream?url=${encodeURIComponent(url)}`);
-    if (!res.ok) return false;
-    const data = await res.json();
-    return !!data.available;
-  } catch (e) {
-    console.warn("Error checking stream availability", e);
-    return false;
-  }
-}
-
 let activeStreamUrls = null;
 
 async function openLiveStreamModal(matchData) {
-  const urls = getLiveStreamUrls(matchData);
+  const urls = await getLiveStreamUrls(matchData);
   if (!urls) return;
-
-  // Show modal immediately with loading state
-  modalMatchTitle.textContent = "Checking Stream Status...";
-  btnStreamFox.style.display = "none";
-  btnStreamTsn.style.display = "none";
-  iframePlayer.style.display = "none";
-  iframePlayer.src = "";
-  liveModal.classList.remove("hidden");
-
-  // Check streams in parallel
-  const [foxOk, tsnOk] = await Promise.all([
-    checkStreamUrlAvailable(urls.fox),
-    checkStreamUrlAvailable(urls.tsn)
-  ]);
-
-  if (!foxOk && !tsnOk) {
-    modalMatchTitle.textContent = "No Live Stream Channels Available";
-    return;
-  }
 
   activeStreamUrls = urls;
   modalMatchTitle.textContent = `${matchData.homeTeam} vs ${matchData.awayTeam} - LIVE`;
 
-  let defaultStream = null;
-  if (foxOk) {
-    btnStreamFox.style.display = "inline-flex";
-    defaultStream = "fox";
-  }
-  if (tsnOk) {
-    btnStreamTsn.style.display = "inline-flex";
-    if (!defaultStream) defaultStream = "tsn";
-  }
+  // Both streams are always available during a live match
+  btnStreamFox.style.display = "inline-flex";
+  btnStreamTsn.style.display = "inline-flex";
 
-  // Active default stream tab
-  if (defaultStream === "fox") {
-    btnStreamFox.classList.add("active");
-    btnStreamTsn.classList.remove("active");
-    iframePlayer.src = urls.fox;
-  } else {
-    btnStreamTsn.classList.add("active");
-    btnStreamFox.classList.remove("active");
-    iframePlayer.src = urls.tsn;
-  }
+  // Active default stream tab (default to FOX)
+  btnStreamFox.classList.add("active");
+  btnStreamTsn.classList.remove("active");
+  iframePlayer.src = urls.fox;
   
   iframePlayer.style.display = "block";
+  liveModal.classList.remove("hidden");
 }
 
 function closeLiveStreamModal() {
