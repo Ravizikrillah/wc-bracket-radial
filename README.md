@@ -4,28 +4,28 @@
 
 > **🌐 Web App Link:** [https://wc-bracket-radial.vercel.app/](https://wc-bracket-radial.vercel.app/)
 
-Aplikasi visualisasi dan simulasi bagan turnamen matematika / olahraga (World Cup 2026 Radial Knockout Playoff Bracket) berbentuk diagram lingkaran (*radial chart*) interaktif.
+An interactive visualization and simulation web application for the World Cup 2026 Radial Knockout Playoff Bracket, designed using a sleek circular (*radial chart*) diagram layout.
 
 ---
 
-## 🌟 Fitur Utama
+## 🌟 Key Features
 
 ### 1. 🔄 Radial Knockout Bracket Diagram
-- Visualisasi struktur bagan turnamen secara melingkar (*radial layout*) yang indah dan futuristik.
-- Menampilkan logo tim nasional, bendera, skor pertandingan, dan tahap knockout dari babak penyisihan hingga final.
+- Futuristic circular (*radial layout*) visualization of tournament knockout stages.
+- Displays national team crests, flags, match scores, and stage progressions from initial knockout rounds to the grand final.
 
 ### 2. 🎮 Interactive Prediction Mode
-- Mode prediksi interaktif yang memungkinkan pengguna memilih pemenang tiap pertandingan untuk membuat simulasi bagan turnamen impian mereka sendiri.
+- Interactive bracket prediction mode allowing users to pick match winners and simulate custom tournament outcome brackets.
 
 ### 3. 📸 Share & Save Bracket Image
-- Fitur ekspor gambar bagan untuk menyimpan atau membagikan hasil prediksi ke media sosial.
+- Export bracket state to high-resolution images for sharing prediction brackets across social media.
 
 ### 4. ⚡ Sync Live Data & Proxy API
-- Fitur sinkronisasi data pertandingan terbaru dari API penyedia data olahraga secara real-time.
+- Real-time match data synchronization powered by sports data API fetching.
 
 ---
 
-## 🛠️ Teknologi Yang Digunakan
+## 🛠️ Tech Stack
 
 - **Frontend:** HTML5, CSS3 Custom Properties (Outfit & Space Grotesk typography), Vanilla JavaScript (ES6+)
 - **Icons:** FontAwesome 6
@@ -34,29 +34,29 @@ Aplikasi visualisasi dan simulasi bagan turnamen matematika / olahraga (World Cu
 
 ---
 
-## 🚀 Cara Menjalankan Project
+## 🚀 Getting Started
 
-### 1. Menjalankan Server Lokal
+### Run Locally
 ```bash
-# Jalankan web server lokal
+# Start local development server
 npm start
 
-# Atau jalankan script bawaan
+# Or run local script
 chmod +x run-local.sh
 ./run-local.sh
 ```
 
-Akses di browser pada: `http://localhost:3000`
+Access in your browser at: `http://localhost:3000`
 
 ---
 
 ## 🌐 Live Demo & Deployment
 
-Aplikasi ini telah ter-deploy secara otomatis di Vercel:
+Deployed on Vercel:
 - **Production URL:** [https://wc-bracket-radial.vercel.app/](https://wc-bracket-radial.vercel.app/)
 - **GitHub Repository:** [https://github.com/Ravizikrillah/wc-bracket-radial](https://github.com/Ravizikrillah/wc-bracket-radial)
 
 ---
 
-## 📄 Lisensi
+## 📄 License
 MIT License © [Ravizikrillah](https://github.com/Ravizikrillah)
