@@ -1,0 +1,19 @@
+{
+  "name": "wc-bracket-radial",
+  "version": "1.0.0",
+  "description": "World Cup Radial Tournament Bracket Generator & Simulator",
+  "main": "index.html",
+  "homepage": "https://wc-bracket-radial.vercel.app/",
+  "scripts": {
+    "start": "npx serve ."
+  },
+  "keywords": [
+    "world-cup",
+    "bracket",
+    "radial",
+    "tournament",
+    "visualization"
+  ],
+  "author": "Ravizikrillah",
+  "license": "MIT"
+}
